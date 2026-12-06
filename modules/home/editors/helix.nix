@@ -1,37 +1,21 @@
 { pkgs, ... }:
 let
-  helixPkg = pkgs.helix.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      # Provide runtime next to the binary for clean health checks
-      ln -s $out/lib/runtime $out/bin/runtime
-
-      # Terraform uses the HCL grammar but the upstream runtime is missing
-      # per-language query stubs, so add ones that inherit from HCL to keep
-      # syntax highlighting/textobjects/indents working for *.tf files.
-      mkdir -p $out/lib/runtime/queries/terraform
-      for query in folds highlights indents injections textobjects; do
-        echo "; inherits: hcl" >"$out/lib/runtime/queries/terraform/''${query}.scm"
-      done
-    '';
-  });
-
-  # Web-family languages share the same shape: prettier formatter, ts LSP,
-  # 2-space indent. Only the display name and prettier parser differ.
-  prettierLang = { name, parser ? name, scope ? "source.${name}", server ? "typescript-language-server" }: {
-    inherit name scope;
+  # Preserve Helix's built-in language metadata and change only the formatter
+  # and the language server selected from the packaged defaults.
+  prettierLang = { name, server ? "typescript-language-server" }: {
+    inherit name;
     language-servers = [ server ];
     formatter = {
       command = "${pkgs.prettier}/bin/prettier";
-      args = [ "--parser" parser ];
+      args = [ "--stdin-filepath" "%{buffer_name}" ];
     };
     auto-format = true;
-    indent = { tab-width = 2; unit = "  "; };
   };
 in
 {
   programs.helix = {
     enable = true;
-    package = helixPkg;
+    package = pkgs.helix;
 
     settings = {
       theme = "catppuccin_mocha";
@@ -68,7 +52,11 @@ in
 
         statusline = {
           left = [ "mode" "spinner" ];
-          center = [ "file-name" ];
+          center = [
+            "file-name"
+            "read-only-indicator"
+            "file-modification-indicator"
+          ];
           right = [
             "diagnostics"
             "selections"
@@ -99,41 +87,47 @@ in
           render = true;
         };
         lsp = {
-          auto-signature-help = false;
           display-messages = true;
         };
+        end-of-line-diagnostics = "hint";
+        inline-diagnostics.cursor-line = "warning";
       };
 
       keys.normal = {
-        "C-r" = [
-          ":write-all"
-          ":insert-output scooter --no-stdin >/dev/tty"
-          ":redraw"
-          ":reload-all"
-        ];
-        "space".r = [ ":reload" ":redraw" ];
-        "space".R = [ ":reload-all" ":redraw" ];
-        "space".g = [
-          ":write-all"
-          ":insert-output lazygit >/dev/tty"
-          ":redraw"
-          ":reload-all"
-        ];
-        "space".w = ":w";
+        # Keep Helix's built-in picker, rename, window, and redo workflows.
         "space".q = ":q";
-        "space".f = [
-          ":sh rm -f /tmp/files2open"
-          ":set mouse false"
-          ''
-            :insert-output yazi "%{buffer_name}" --chooser-file=/tmp/files2open''
-          ":redraw"
-          ":set mouse true"
-          ":open /tmp/files2open"
-          "select_all"
-          "split_selection_on_newline"
-          "goto_file"
-          ":buffer-close! /tmp/files2open"
-        ];
+        "space".t.h = ":toggle lsp.display-inlay-hints";
+        # External tools live under Space+x instead of replacing built-ins.
+        "space".x = {
+          s = [
+            ":write-all"
+            ":insert-output scooter --no-stdin >/dev/tty"
+            ":redraw"
+            ":reload-all"
+          ];
+          g = [
+            ":write-all"
+            ":insert-output lazygit >/dev/tty"
+            ":redraw"
+            ":reload-all"
+          ];
+          y = [
+            ":set mouse false"
+            # Use a unique chooser file and a Helix-process-scoped link so
+            # concurrent editor sessions cannot overwrite each other's picks.
+            ''
+              :insert-output chooser="$(${pkgs.coreutils}/bin/mktemp --tmpdir=/tmp helix-yazi.XXXXXX)"; link="/tmp/helix-yazi-$PPID"; ${pkgs.coreutils}/bin/ln -sf "$chooser" "$link"; yazi "%{buffer_name}" --chooser-file="$chooser" >/dev/tty''
+            ":redraw"
+            ":set mouse true"
+            '':open %sh{printf "%%s" "/tmp/helix-yazi-$PPID"}''
+            "select_all"
+            "split_selection_on_newline"
+            "goto_file"
+            '':buffer-close! %sh{printf "%%s" "/tmp/helix-yazi-$PPID"}''
+            ''
+              :sh link="/tmp/helix-yazi-$PPID"; chooser="$(${pkgs.coreutils}/bin/readlink "$link")"; ${pkgs.coreutils}/bin/rm -f "$chooser" "$link"''
+          ];
+        };
         "Y" = "yank_to_clipboard";
         "p" = "paste_after";
         "P" = "paste_before";
@@ -144,55 +138,28 @@ in
       language = [
         {
           name = "rust";
-          scope = "source.rust";
-          file-types = [ "rs" ];
-          language-servers = [ "rust-analyzer" ];
-          auto-format = true;
           formatter = { command = "${pkgs.rustfmt}/bin/rustfmt"; };
         }
         {
           name = "python";
-          scope = "source.python";
-          file-types = [ "py" ];
           language-servers = [ "pyright" ];
           auto-format = true;
-          formatter = { command = "${pkgs.black}/bin/black"; };
-        }
-        {
-          name = "terraform";
-          scope = "source.terraform";
-          file-types = [ "tf" "tfvars" ];
-          grammar = "hcl";
-          language-servers = [ "terraform-ls" ];
-          auto-format = true;
+          formatter = {
+            command = "${pkgs.black}/bin/black";
+            args = [ "-" ];
+          };
         }
         {
           name = "go";
-          scope = "source.go";
-          file-types = [ "go" ];
           language-servers = [ "gopls" ];
-          auto-format = true;
-          formatter = { command = "${pkgs.golines}/bin/golines"; };
         }
         {
           name = "bash";
-          scope = "source.bash";
-          file-types = [ "sh" ];
-          language-servers = [ "bash-language-server" ];
           auto-format = true;
           formatter = { command = "${pkgs.shfmt}/bin/shfmt"; };
         }
         {
-          name = "dockerfile";
-          scope = "source.dockerfile";
-          file-types = [ "Dockerfile" ];
-          auto-format = true;
-          language-servers = [ "dockerfile-language-server" ];
-        }
-        {
           name = "yaml";
-          scope = "source.yaml";
-          file-types = [ "yaml" "yml" ];
           language-servers = [ "yaml-language-server" ];
           auto-format = true;
           formatter = {
@@ -202,18 +169,39 @@ in
         }
         {
           name = "nix";
-          scope = "source.nix";
-          file-types = [ "nix" ];
           language-servers = [ "nil" ];
           auto-format = true;
           formatter = { command = "${pkgs.nixpkgs-fmt}/bin/nixpkgs-fmt"; };
         }
+        {
+          name = "lua";
+          language-servers = [ "lua-language-server" ];
+          auto-format = true;
+          formatter = {
+            command = "${pkgs.stylua}/bin/stylua";
+            args = [
+              "--search-parent-directories"
+              "--stdin-filepath"
+              "%{buffer_name}"
+              "-"
+            ];
+          };
+        }
+        {
+          name = "markdown";
+          language-servers = [ "marksman" ];
+        }
+        {
+          name = "toml";
+          language-servers = [ "taplo" ];
+          auto-format = true;
+        }
         (prettierLang { name = "html"; server = "vscode-html-language-server"; })
         (prettierLang { name = "css"; server = "vscode-css-language-server"; })
-        (prettierLang { name = "typescript"; scope = "source.ts"; parser = "typescript"; })
-        (prettierLang { name = "tsx"; scope = "source.tsx"; parser = "typescript"; })
-        (prettierLang { name = "javascript"; scope = "source.js"; parser = "typescript"; })
-        (prettierLang { name = "jsx"; scope = "source.jsx"; parser = "typescript"; })
+        (prettierLang { name = "typescript"; })
+        (prettierLang { name = "tsx"; })
+        (prettierLang { name = "javascript"; })
+        (prettierLang { name = "jsx"; })
       ];
     };
 
@@ -227,6 +215,9 @@ in
       dockerfile-language-server
       yaml-language-server
       nil
+      lua-language-server
+      marksman
+      taplo
       vscode-langservers-extracted
       typescript-language-server
 
@@ -234,11 +225,9 @@ in
       nixpkgs-fmt
       rustfmt
       black
-      golines
       shfmt
+      stylua
       prettier
     ];
   };
-
-  home.file.".config/helix/runtime".source = "${helixPkg}/lib/runtime";
 }
