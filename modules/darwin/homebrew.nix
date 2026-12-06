@@ -12,6 +12,7 @@
       "aws/tap"
       "common-fate/granted"
       "aquasecurity/trivy"
+      "hashicorp/tap"
     ];
 
     casks = [
@@ -71,6 +72,8 @@
       # AWS and infrastructure
       "granted"
       "steampipe"
+      # Official release embeds provider schemas used for resource completion.
+      "hashicorp/tap/terraform-ls"
 
       # Additional utilities
       "go@1.26" # Required by m1-terraform-provider-helper

@@ -209,7 +209,6 @@ in
       # Language Servers
       rust-analyzer
       pyright
-      terraform-ls
       gopls
       bash-language-server
       dockerfile-language-server
