@@ -7,7 +7,6 @@
       autoUpdate = true;
     };
     enable = true;
-
     taps = [
       "aws/tap"
       "common-fate/granted"
@@ -23,10 +22,10 @@
       "1password"
       "spotify"
       "raycast"
-      "diffmerge"
       "visual-studio-code"
       "obsidian"
       "claude-code"
+      "codex"
     ];
 
     masApps = { };

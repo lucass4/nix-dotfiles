@@ -1,16 +1,20 @@
 { pkgs, ... }:
 let
   helixPkg = pkgs.helix.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      # Provide runtime next to the binary for clean health checks
-      ln -s $out/lib/runtime $out/bin/runtime
+    postBuild = (old.postBuild or "") + ''
+      mkdir -p "$out/lib/runtime"
+      ln -s ${pkgs.helix.runtime}/grammars "$out/lib/runtime/grammars"
+      cp -r --no-preserve=mode ${pkgs.helix.runtime}/queries "$out/lib/runtime/queries"
 
       # Terraform uses the HCL grammar but the upstream runtime is missing
       # per-language query stubs, so add ones that inherit from HCL to keep
       # syntax highlighting/textobjects/indents working for *.tf files.
       mkdir -p $out/lib/runtime/queries/terraform
       for query in folds highlights indents injections textobjects; do
-        echo "; inherits: hcl" >"$out/lib/runtime/queries/terraform/''${query}.scm"
+        queryFile="$out/lib/runtime/queries/terraform/''${query}.scm"
+        if [ ! -e "$queryFile" ]; then
+          echo "; inherits: hcl" >"$queryFile"
+        fi
       done
     '';
   });
@@ -141,6 +145,11 @@ in
     };
 
     languages = {
+      language-server.docker-langserver = {
+        command = "docker-langserver";
+        args = [ "--stdio" ];
+      };
+
       language = [
         {
           name = "rust";
@@ -187,7 +196,7 @@ in
           scope = "source.dockerfile";
           file-types = [ "Dockerfile" ];
           auto-format = true;
-          language-servers = [ "dockerfile-language-server" ];
+          language-servers = [ "docker-langserver" ];
         }
         {
           name = "yaml";
@@ -223,8 +232,9 @@ in
       pyright
       terraform-ls
       gopls
+      go
       bash-language-server
-      dockerfile-language-server
+      dockerfile-language-server-nodejs
       yaml-language-server
       nil
       vscode-langservers-extracted

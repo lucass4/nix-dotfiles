@@ -45,7 +45,7 @@
                 system = "x86_64-darwin";
                 username = "lucas";
               };
-              "fg-lstanaanna" = {
+              "lucas" = {
                 system = "aarch64-darwin";
                 username = "lucas";
               };
