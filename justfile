@@ -1,7 +1,7 @@
 # Dotfiles management with Just
 # Run `just` to list recipes.
 
-hostname := `hostname -s`
+darwin_host := "lucas"
 brew_prefix := "/opt/homebrew/bin"
 
 default:
@@ -20,15 +20,15 @@ setup:
 
 # Build system configuration (doesn't activate)
 build:
-    darwin-rebuild build --flake .#{{hostname}}
+    darwin-rebuild build --flake '.#{{darwin_host}}'
 
 # Build and activate system configuration
 switch:
-    sudo darwin-rebuild switch --flake .#{{hostname}}
+    sudo darwin-rebuild switch --flake '.#{{darwin_host}}'
 
 # Show diff between current and new configuration
 diff:
-    darwin-rebuild build --flake .#{{hostname}}
+    darwin-rebuild build --flake '.#{{darwin_host}}'
     nix store diff-closures /run/current-system ./result
 
 # Update flake inputs, Homebrew, and apply
@@ -47,7 +47,7 @@ update-brew:
 # Check for available updates without applying
 check-updates:
     nix flake check
-    darwin-rebuild build --flake .#{{hostname}}
+    darwin-rebuild build --flake '.#{{darwin_host}}'
     nix store diff-closures /nix/var/nix/profiles/system ./result
     {{brew_prefix}}/brew update >& /dev/null && {{brew_prefix}}/brew upgrade -n -g
 

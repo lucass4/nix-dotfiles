@@ -26,6 +26,7 @@
       "obsidian"
       "claude-code"
       "codex"
+      "todoist-app"
     ];
 
     masApps = { };
