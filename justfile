@@ -38,6 +38,10 @@ update: update-flake update-brew switch show-updates
 update-flake:
     nix flake update
 
+# Refresh the Nixpkgs, nix-darwin, and Home Manager pins
+update-nix:
+    nix flake update nixpkgs darwin home-manager
+
 # Update only Homebrew packages
 update-brew:
     {{brew_prefix}}/brew update

@@ -71,6 +71,7 @@ nix develop -c just update-brew
 - Apply (activates, uses sudo): `nix develop -c just switch`
 - Diff current vs new: `nix develop -c just diff`
 - Update flake + Homebrew + apply: `nix develop -c just update`
+- Refresh the Nixpkgs, nix-darwin, and Home Manager pins: `just update-nix`
 - Format/lint/check: `nix develop -c just ci` (or run `just fmt`, `just lint`, `just check` inside `nix develop`)
 - Dev shell: `nix develop` (same as `just dev` once `just` is installed)
 
