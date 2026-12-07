@@ -234,7 +234,7 @@ in
       gopls
       go
       bash-language-server
-      dockerfile-language-server-nodejs
+      dockerfile-language-server
       yaml-language-server
       nil
       vscode-langservers-extracted

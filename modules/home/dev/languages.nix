@@ -70,7 +70,7 @@
     terraform-ls
     yaml-language-server
     helm-ls # installs the `helm_ls` binary omp looks for
-    dockerfile-language-server-nodejs
+    dockerfile-language-server
     bash-language-server
     typescript-language-server
   ];

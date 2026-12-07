@@ -46,11 +46,11 @@ nix develop -c just help
 
 1. Install Nix (required). This project assumes you can run `nix` commands.
    - Official installer docs: https://nixos.org/download
-2. Ensure your hostname exists in `flake.nix` (this repo uses `.#$(hostname -s)`; check with `hostname -s`).
+2. Choose a configuration from `flake.nix`. The Apple Silicon configuration is `lucas`.
 3. Bootstrap nix-darwin:
 
 ```bash
-nix run github:lnl7/nix-darwin -- switch --flake .#$(hostname -s)
+nix run github:lnl7/nix-darwin -- switch --flake '.#lucas'
 ```
 
 After that, day-to-day is:
@@ -116,11 +116,11 @@ This repo is tuned for my machine(s) and user `lucas`. To use it yourself, you t
 
 1. Add an entry under `hosts` in `flake.nix`.
 2. Optionally add `hosts/<hostname>.nix` for machine-specific overrides.
-3. Run `nix develop -c just build` / `nix develop -c just switch`.
+3. Run `nix develop -c just darwin_host=<name> build` / `nix develop -c just darwin_host=<name> switch`.
 
 ## Notes
 
-`darwin-rebuild ... --flake .#$(hostname -s)` requires your hostname to exist in `flake.nix` under `darwinConfigurations`.
+The `just` recipes default to `lucas`. To use the Intel configuration, run `just darwin_host=lucass-MacBook-Pro switch`.
 
 ## Contributing / safety
 
