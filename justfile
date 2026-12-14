@@ -1,11 +1,14 @@
 # Dotfiles management with Just
 # Run `just` to list recipes.
 
-darwin_host := "lucas"
-brew_prefix := "/opt/homebrew/bin"
+darwin_host := `scutil --get LocalHostName`
 
 default:
     @just --list
+
+# Install or open Tailscale on a client Mac without switching the system
+tailscale-client:
+    ./scripts/setup-tailscale-client
 
 # Install Homebrew and Nix
 setup:
@@ -32,7 +35,10 @@ diff:
     nix store diff-closures /run/current-system ./result
 
 # Update flake inputs, Homebrew, and apply
-update: update-flake update-brew switch show-updates
+update: update-flake
+    if [ "$(uname -m)" != x86_64 ]; then just update-brew; fi
+    just switch
+    just show-updates
 
 # Update only flake inputs
 update-flake:
@@ -44,16 +50,16 @@ update-nix:
 
 # Update only Homebrew packages
 update-brew:
-    {{brew_prefix}}/brew update
-    {{brew_prefix}}/brew upgrade
-    {{brew_prefix}}/brew upgrade --cask --greedy
+    brew update
+    brew upgrade
+    brew upgrade --cask --greedy
 
 # Check for available updates without applying
 check-updates:
     nix flake check
     darwin-rebuild build --flake '.#{{darwin_host}}'
     nix store diff-closures /nix/var/nix/profiles/system ./result
-    {{brew_prefix}}/brew update >& /dev/null && {{brew_prefix}}/brew upgrade -n -g
+    if [ "$(uname -m)" != x86_64 ]; then brew update >/dev/null 2>&1 && brew upgrade -n -g; fi
 
 # Show diff between current and previous system generations
 show-updates:

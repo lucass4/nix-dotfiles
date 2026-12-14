@@ -1,0 +1,8 @@
+<EncodingOptions>
+  <HardwareAccelerationType>videotoolbox</HardwareAccelerationType>
+  <EnableHardwareEncoding>true</EnableHardwareEncoding>
+  <HardwareDecodingCodecs>
+    <string>h264</string>
+    <string>hevc</string>
+  </HardwareDecodingCodecs>
+</EncodingOptions>

@@ -30,7 +30,7 @@ nix develop -c just show
 Clone anywhere (examples use `~/dotfiles`) and explore the available commands:
 
 ```bash
-git clone https://github.com/lucass4/dotfiles ~/dotfiles
+git clone git@github.com:lucass4/nix-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 
 nix develop -c just help
@@ -121,10 +121,47 @@ This repo is tuned for my machine(s) and user `lucas`. To use it yourself, you t
 
 ## Notes
 
-The `just` recipes default to `lucas`. To use the Intel configuration, run `just darwin_host=lucass-MacBook-Pro switch`.
+The `just` recipes use the Mac’s LocalHostName. Override it with `just darwin_host=lucas build` when it differs from the flake name.
 
 ## Contributing / safety
 
 - Run `nix develop -c just ci` before pushing.
 - Don’t commit secrets (tokens, keys, private hostnames, etc.).
 - `just switch` uses sudo; Homebrew operations use network and may prompt for sudo.
+
+## Tailscale on a second Mac
+
+From the repository root on the **client Mac** (macOS 13+ with Homebrew), run
+
+```sh
+./scripts/setup-tailscale-client
+```
+
+`just tailscale-client` runs the same installer. It opens an existing app
+or installs Homebrew’s current standalone `tailscale-app` cask. Approve the
+macOS VPN configuration and sign in to the server’s tailnet. No auth key
+or server state is needed. This does not run a system switch. The Apple
+Silicon Homebrew configuration also retains the cask on future rebuilds.
+
+On the server, run `./scripts/media-tailscale serve status`. From the client,
+open the listed HTTPS address with `/health` appended and expect `Healthy`.
+Use the same address without the path in Jellyfin. For SSH, use the DNS
+name without the scheme and verify the host key against the server console.
+See the [server setup and recovery guide](hosts/media-01.md).
+
+## Intel Mac updates
+
+The Intel Mac uses exact revisions of Nixpkgs, nix-darwin and Home Manager
+in the three `-intel` inputs in `flake.nix`. These are the revisions tested
+on this Mac, not the 26.05 release branch. Routine flake updates leave these
+revisions in place, including for the Intel development shell and formatter.
+Apple Silicon follows the regular inputs.
+
+To pick up fixes on Intel, review and update those revisions together,
+run `nix flake lock`, then test with `just build` before switching.
+
+On Intel, `just switch` leaves Homebrew packages and taps untouched.
+`just update` and `just check-updates` skip Homebrew on Intel as well.
+Use `just update-brew` only when you intend to upgrade Homebrew packages
+separately. New Intel installs need to provision any desired Homebrew-only
+apps manually. Apple Silicon still uses the declarative Brewfile.

@@ -188,7 +188,7 @@
       tf = "terraform";
 
       # Misc
-      assume = "source /opt/homebrew/bin/assume";
+      assume = "source ${if pkgs.stdenv.hostPlatform.isx86_64 then "/usr/local" else "/opt/homebrew"}/bin/assume";
       fz = "fzf --preview 'bat --style=numbers --color=always --line-range :500 {}' --bind 'enter:become(hx {})'";
       findport = "sudo lsof -iTCP -sTCP:LISTEN -n -P | grep";
       clean-dsstore = "fd -H '\\.DS_Store$' -x rm";

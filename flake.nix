@@ -5,6 +5,13 @@
     # Nixpkgs - primary package source
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
+    # Keep the tested Intel stack together when updating Apple Silicon.
+    nixpkgs-intel.url = "github:NixOS/nixpkgs/e8273b29fe1390ec8d4603f2477357555291432e";
+    darwin-intel.url = "github:lnl7/nix-darwin/a1fa429e945becaf60468600daf649be4ba0350c";
+    darwin-intel.inputs.nixpkgs.follows = "nixpkgs-intel";
+    home-manager-intel.url = "github:nix-community/home-manager/b2e4390ff35319c52935d6a700b615da4c0f204d";
+    home-manager-intel.inputs.nixpkgs.follows = "nixpkgs-intel";
+
     # Systems - standard system definitions
     systems.url = "github:nix-systems/default";
 
@@ -27,7 +34,15 @@
     };
   };
 
-  outputs = inputs@{ self, flake-parts, systems, ... }:
+  outputs = inputs@{ flake-parts, systems, ... }:
+    let
+      inputsFor = system:
+        if system == "x86_64-darwin" then inputs // {
+          nixpkgs = inputs.nixpkgs-intel;
+          darwin = inputs.darwin-intel;
+          home-manager = inputs.home-manager-intel;
+        } else inputs;
+    in
     flake-parts.lib.mkFlake { inherit inputs; } {
       # Import systems from the systems input
       systems = import systems;
@@ -53,15 +68,17 @@
 
             mkDarwinSystem = hostName: { system, username }:
               let
+                hostInputs = inputsFor system;
                 # Check if host-specific config exists
                 hostConfigPath = ./hosts + "/${hostName}.nix";
                 hasHostConfig = builtins.pathExists hostConfigPath;
               in
-              inputs.darwin.lib.darwinSystem {
+              hostInputs.darwin.lib.darwinSystem {
                 inherit system;
 
                 specialArgs = {
-                  inherit inputs hostName username;
+                  inputs = hostInputs;
+                  inherit hostName username;
                 };
 
                 modules = [
@@ -69,7 +86,7 @@
                   ./modules/darwin
 
                   # Home Manager integration
-                  inputs.home-manager.darwinModules.home-manager
+                  hostInputs.home-manager.darwinModules.home-manager
                   {
                     home-manager = {
                       useGlobalPkgs = true;
@@ -81,7 +98,8 @@
                       };
 
                       extraSpecialArgs = {
-                        inherit inputs hostName username;
+                        inputs = hostInputs;
+                        inherit hostName username;
                       };
                     };
                   }
@@ -96,7 +114,7 @@
       # Per-system configuration
       perSystem = { pkgs, system, ... }: {
         # Custom package set configuration
-        _module.args.pkgs = import inputs.nixpkgs {
+        _module.args.pkgs = import (inputsFor system).nixpkgs {
           inherit system;
           config = {
             allowUnfree = true;

@@ -1,2 +1,11 @@
 nixpkgs/home-manager/modules/result
 .DS_Store
+
+# Local network settings and credentials
+/modules/darwin/media-server/network-lan.xml
+*.state
+*.state.*
+*.key
+*.pem
+.env
+.env.*

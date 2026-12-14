@@ -1,4 +1,5 @@
 # Homebrew package management configuration
+{ pkgs, ... }:
 {
   homebrew = {
     onActivation = {
@@ -6,7 +7,8 @@
       cleanup = "zap";
       autoUpdate = true;
     };
-    enable = true;
+    # Leave existing Intel installations alone, including unsupported casks.
+    enable = pkgs.stdenv.hostPlatform.isAarch64;
     taps = [
       "aws/tap"
       "common-fate/granted"
@@ -27,6 +29,7 @@
       "claude-code"
       "codex"
       "todoist-app"
+      "tailscale-app"
     ];
 
     masApps = { };

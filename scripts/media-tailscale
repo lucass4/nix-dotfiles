@@ -1,0 +1,8 @@
+#!/bin/bash
+# Standalone bootstrap CLI until a full nix-darwin switch installs media-tailscale.
+set -eu
+if [ -x /run/current-system/sw/bin/media-tailscale ]; then
+  exec /run/current-system/sw/bin/media-tailscale "$@"
+fi
+exec /nix/var/nix/gcroots/media-server-tailscale/bin/tailscale \
+  --socket="$HOME/.local/share/tailscale/tailscaled.sock" "$@"
