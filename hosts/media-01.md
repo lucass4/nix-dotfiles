@@ -4,9 +4,17 @@ The flake currently uses `lucass-MacBook-Pro` for this Intel Mac. Keep that
 name until the host is migrated, including the existing nixbld GID 30000.
 The flake imports the matching host file when Git includes it.
 
-## SSH over Ethernet
+## Remote access policy
 
-Check the Ethernet address with `ipconfig getifaddr en10`. On the Mac,
+Set up PIA and private Tailscale Serve from the local console before relying
+on remote administration. The macOS firewall blocks nonessential inbound
+connections, including LAN sharing. Stealth mode is enabled. Remote Login
+can still show a wildcard listener because launchd owns the socket.
+OpenSSH accepts only loopback sources, including the local Serve proxy.
+Local processes can still connect. Never enable Funnel, router forwarding
+or DMZ for this host. Tailscale port mapping is disabled.
+
+On the Mac,
 verify Remote Login includes lucas and print the host fingerprint with
 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Compare that fingerprint
 on the administration computer before accepting the connection.
@@ -16,11 +24,11 @@ the administrator's public key in `~/.ssh/authorized_keys` with mode 0600.
 The existing standalone installation uses the root-managed file
 `/etc/ssh/nix_authorized_keys.d/lucas`. Back it up separately and verify
 access before closing a local session. Review both locations when revoking
-access. Set `MEDIA_IP` to the server's Ethernet IPv4 address on the client
-and test from a second LAN host.
+access. Set `MEDIA_DNS` to the DNS name shown by Serve
+and test from a second authorized tailnet device.
 
 ```sh
-ssh -o BatchMode=yes -o PreferredAuthentications=publickey "lucas@$MEDIA_IP" 'id -un; uptime'
+ssh -o BatchMode=yes -o PreferredAuthentications=publickey "lucas@$MEDIA_DNS" 'id -un; uptime'
 ```
 
 Keep a local console available during setup. FileVault remains enabled.
@@ -91,7 +99,7 @@ sudo /bin/bash -c '
 ```
 
 After seeing `SleepDisabled = Yes`, close the lid for 30 seconds. From
-another LAN device test a new SSH connection. Reopen before timeout.
+another tailnet device test a new SSH connection. Reopen before timeout.
 Check for continuous timestamps three seconds apart with
 `AppleClamshellState = Yes`. Unplug AC with the lid open. The trial should
 exit and `ioreg -r -c IOPMrootDomain | grep SleepDisabled` should show No.
@@ -114,10 +122,10 @@ Allow a few minutes for database initialization on the first start.
 The initial network configuration binds IPv4 loopback only. Remote access,
 UPnP and discovery are disabled. Use http://127.0.0.1:8096/web/ locally.
 From another computer with SSH access, run the following and browse to
-http://127.0.0.1:18096/web/ on that computer. Use the current Ethernet address.
+http://127.0.0.1:18096/web/ on that computer. Use the Serve DNS name.
 
 ```sh
-ssh -N -L 127.0.0.1:18096:127.0.0.1:8096 "lucas@$MEDIA_IP"
+ssh -N -L 127.0.0.1:18096:127.0.0.1:8096 "lucas@$MEDIA_DNS"
 ```
 
 Create a unique administrator password in the wizard. Leave remote access
@@ -125,17 +133,17 @@ and automatic port mapping off. Add media under `/Users/Shared/Media`.
 Grant the _jellyfin group read and directory traversal access to imports.
 This is an internal SSD directory. No external disk is mounted or formatted.
 
-### Ethernet access after setup
+### Verify private access
 
-For tailnet-only service, keep the initial loopback binding. To enable
-LAN access after the wizard, use Dashboard → Networking to bind both
-127.0.0.1 and the reserved Ethernet IPv4 address. Enter the local subnet
-in CIDR notation. Keep remote access, UPnP and discovery off. Restart
-Jellyfin and verify from a second LAN device. HTTP is unencrypted. Use
-the private HTTPS endpoint or SSH tunnel on untrusted networks.
+Existing configuration is preserved during upgrades. Confirm in Dashboard →
+Networking that only 127.0.0.1 is bound. Remove any additional bindings
+and restart Jellyfin. Keep discovery and automatic port mapping disabled.
+On the server, check the firewall, private forwards and local health.
 
 ```sh
-curl -fsS "http://${MEDIA_IP}:8096/health"
+/usr/libexec/ApplicationFirewall/socketfilterfw --getblockall
+./scripts/media-tailscale funnel status
+netstat -an -p tcp | grep '8096 .*LISTEN'
 sudo launchctl print system/local.media-server.jellyfin
 curl -fsS http://127.0.0.1:8096/health
 curl -fsS http://127.0.0.1:8096/System/Info/Public
@@ -197,7 +205,7 @@ Install the signed Private Internet Access macOS client (tested with
 3.7.2) and sign in locally. Keep account files and tokens out of Git and
 the Nix store. Enable Advanced Kill Switch, LAN traffic and IPv6 blocking.
 Use PIA DNS, disable split tunneling and port forwarding, and clear bypass
-subnets. Choose a region in PIA. Confirm Remote Login works over Ethernet.
+subnets. Choose a region in PIA. Verify PIA locally before starting Tailscale.
 Use the built-in client for changes to privacy settings.
 
 The Intel host imports `modules/darwin/networking/pia.nix`. With
@@ -210,7 +218,7 @@ the settings schema changes, review the script and the client's privacy
 settings. The script does not enforce a firewall itself and does not
 guarantee protection before the vendor daemon starts.
 
-After FileVault unlock check the following from the console or LAN.
+After FileVault unlock check the following from the console.
 
 ```sh
 launchctl print system/com.privateinternetaccess.vpn.daemon
@@ -221,7 +229,7 @@ ipconfig getifaddr en10
 scutil --dns | grep nameserver
 sudo pfctl -a com.privateinternetaccess.vpn/100.blockAll -sr
 sudo pfctl -a com.privateinternetaccess.vpn/250.blockIPv6 -sr
-curl --noproxy '*' -fsS "http://$(ipconfig getifaddr en10):8096/health"
+curl --noproxy '*' -fsS "http://127.0.0.1:8096/health"
 ```
 
 Expect the vendor daemon running, the boot job exited with status 0,
@@ -330,7 +338,7 @@ so use a second device on the tailnet for the end-to-end HTTPS check.
 ### macOS SSH through Tailscale
 
 The private TCP forward uses the same macOS Remote Login accounts and
-host keys as Ethernet. Tailscale's built-in SSH server stays disabled.
+host keys as local SSH. Tailscale's built-in SSH server stays disabled.
 On a newly enrolled replacement server, verify the local host fingerprint
 and confirm port 22 is free in Serve before restoring this rule as lucas.
 
@@ -353,6 +361,6 @@ The forwarding proxy connects to loopback, so macOS SSH sees the proxy
 as the source. Use tailnet rules to restrict device access.
 
 Remove only the SSH forward with `./scripts/media-tailscale serve --tcp=22 off`.
-This preserves HTTPS and Ethernet SSH. The rule persists in Tailscale
+This leaves HTTPS active. Restore SSH from the local console. The rule persists in Tailscale
 state across restarts. It must be recreated if the node state is lost.
 FileVault unlock after cold boot still requires local access.
