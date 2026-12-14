@@ -28,9 +28,12 @@ in
     launchd.daemons.media-server-tailscale.serviceConfig = {
       Label = "local.media-server.tailscale";
       UserName = username;
-      EnvironmentVariables.HOME = home;
-      # Follow the PIA tunnel route instead of binding to the Ethernet default.
-      EnvironmentVariables.TS_BIND_TO_INTERFACE_BY_ROUTE = "true";
+      EnvironmentVariables = {
+        HOME = home;
+        # Follow the PIA tunnel route and never request router port mappings.
+        TS_BIND_TO_INTERFACE_BY_ROUTE = "true";
+        TS_DISABLE_PORTMAPPER = "true";
+      };
       RunAtLoad = true;
       KeepAlive = true;
       ThrottleInterval = 20;
