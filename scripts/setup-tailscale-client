@@ -1,0 +1,33 @@
+#!/bin/bash
+# Client Mac only. The Intel server has its own userspace daemon.
+set -euo pipefail
+
+if [[ $(uname -s) != Darwin ]]; then
+  echo "Use the Tailscale client for your OS at https://tailscale.com/download" >&2
+  exit 1
+fi
+for label in local.media-server.tailscale com.tailscale.tailscaled homebrew.mxcl.tailscale; do
+  if launchctl print "system/$label" >/dev/null 2>&1 ||
+     launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 ||
+     [[ -e /Library/LaunchDaemons/$label.plist ]]; then
+    echo "Found an existing Tailscale daemon ($label). Skipping client installation." >&2
+    exit 1
+  fi
+done
+
+app=/Applications/Tailscale.app
+if [[ ! -d "$app" && ! -d "$HOME/Applications/Tailscale.app" ]]; then
+  if pgrep -x tailscaled >/dev/null || [[ -S /var/run/tailscaled.socket ]]; then
+    echo "A standalone tailscaled is already present. Resolve it before installing the app." >&2
+    exit 1
+  fi
+  if ! command -v brew >/dev/null; then
+    echo "Install Homebrew first, or install the standalone app at https://tailscale.com/download/mac" >&2
+    exit 1
+  fi
+  brew install --cask tailscale-app
+fi
+if [[ ! -d "$app" ]]; then app="$HOME/Applications/Tailscale.app"; fi
+open "$app"
+echo "Allow the macOS VPN configuration and sign in to the same tailnet as the media server."
+echo "Use the server's Serve URL with /health to confirm connectivity."

@@ -2,15 +2,15 @@
 { config, ... }:
 {
   system.activationScripts.setupFirefox = ''
-        if [ -x /opt/homebrew/bin/defaultbrowser ]; then
-          current=$(/opt/homebrew/bin/defaultbrowser 2>/dev/null | head -n 1 | tr -d '\r')
+        if [ -x ${config.homebrew.prefix}/bin/defaultbrowser ]; then
+          current=$(${config.homebrew.prefix}/bin/defaultbrowser 2>/dev/null | head -n 1 | tr -d '\r')
           if [ "$current" != "firefox" ]; then
             echo "Setting default browser to Firefox"
-            su -l ${config.system.primaryUser} -c "/opt/homebrew/bin/defaultbrowser firefox" || \
+            su -l ${config.system.primaryUser} -c "${config.homebrew.prefix}/bin/defaultbrowser firefox" || \
               echo "Failed to set default browser; please set it manually."
           fi
         else
-          echo "defaultbrowser CLI not found at /opt/homebrew/bin/defaultbrowser; skipping default browser configuration."
+          echo "defaultbrowser CLI not found at ${config.homebrew.prefix}/bin/defaultbrowser; skipping default browser configuration."
         fi
 
         firefox_resources="/Applications/Firefox.app/Contents/Resources"

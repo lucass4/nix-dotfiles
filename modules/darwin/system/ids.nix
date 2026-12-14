@@ -1,6 +1,5 @@
-# GID and UID management
-{ ... }:
+{ hostName, ... }:
 {
-  # Resolve GID mismatch for the nixbld group as suggested by nix-darwin.
-  ids.gids.nixbld = 350;
+  # Match the existing Nix installation on each Mac.
+  ids.gids.nixbld = if hostName == "lucass-MacBook-Pro" then 30000 else 350;
 }

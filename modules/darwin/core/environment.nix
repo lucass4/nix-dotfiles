@@ -1,10 +1,10 @@
 # System environment configuration
-{ ... }:
+{ config, ... }:
 {
   programs.zsh.enable = true;
 
   environment = {
-    systemPath = [ "/opt/homebrew/bin" ];
+    systemPath = [ "${config.homebrew.prefix}/bin" ];
     pathsToLink = [ "/Applications" ];
   };
 }

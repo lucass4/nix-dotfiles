@@ -40,7 +40,7 @@
 # The private provider itself is registered by an omp extension cloned to
 # `~/.omp/agents/extensions/`. Deliberately not vendored or referenced here:
 # it lives in a private repo and its URL would identify the employer.
-{ ... }:
+{ pkgs, ... }:
 {
   # Sticky rules: loaded as an always-apply rule and re-attached near the
   # current turn, so they survive long conversations. Read-only by design.
@@ -101,7 +101,7 @@
       default-cache-ttl 600
       max-cache-ttl 7200
 
-      pinentry-program /opt/homebrew/bin/pinentry-mac
+      pinentry-program ${if pkgs.stdenv.hostPlatform.isx86_64 then "${pkgs.pinentry_mac}/bin/pinentry-mac" else "/opt/homebrew/bin/pinentry-mac"}
     '';
   };
 }

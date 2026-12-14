@@ -23,4 +23,4 @@ The flake will automatically import `./hosts/${hostName}.nix` if it exists.
 ## Current Hosts
 
 - `lucass-MacBook-Pro` (x86_64-darwin)
-- `fg-lstanaanna` (aarch64-darwin)
+- `lucas` (aarch64-darwin)
