@@ -63,6 +63,25 @@ If SSH stays unavailable, inspect the console for a FileVault prompt and
 check PIA before Tailscale. If the recipe refuses to run, plan a supervised
 restart with local unlock.
 
+## Monitoring before desktop login
+
+The node exporter and sensor collector are system LaunchDaemons running as
+the configured user. The exporter listens on loopback. Tailscale Serve
+provides private access. After switching, verify the old user agents are
+absent from `~/Library/LaunchAgents` before signing in graphically.
+
+After a planned restart, use SSH while the Mac is at the login screen.
+
+```sh
+launchctl print system/local.media-server.exporter
+launchctl print system/local.media-server.sensors
+curl -fsS http://127.0.0.1:9100/metrics | grep -E '^(node_exporter_build_info|homelab_smc_)'
+```
+
+The exporter should be running. The sensor job runs every 30 seconds and
+can be idle between samples. Check that the sample timestamp advances and
+that Prometheus reports the host up.
+
 ## Power and recovery
 
 Check `pmset -g custom`. AC sleep should be 0 and battery sleep 1.

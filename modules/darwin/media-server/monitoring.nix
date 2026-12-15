@@ -1,4 +1,10 @@
-{ config, lib, pkgs, username, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  username,
+  ...
+}:
 let
   cfg = config.mediaServer.monitoring;
   state = "/Users/${username}/.local/share/media-monitoring";
@@ -37,15 +43,17 @@ in
 {
   options.mediaServer.monitoring.enable = lib.mkEnableOption "private media host metrics";
   config = lib.mkIf cfg.enable {
-    launchd.user.agents.media-node-exporter.serviceConfig = {
+    launchd.daemons.media-node-exporter.serviceConfig = {
       Label = "local.media-server.exporter";
+      UserName = username;
       ProgramArguments = [ "${exporter}" ];
       RunAtLoad = true;
       KeepAlive = true;
       ThrottleInterval = 30;
     };
-    launchd.user.agents.media-sensors.serviceConfig = {
+    launchd.daemons.media-sensors.serviceConfig = {
       Label = "local.media-server.sensors";
+      UserName = username;
       ProgramArguments = [ "${sensors}" ];
       RunAtLoad = true;
       StartInterval = 30;
