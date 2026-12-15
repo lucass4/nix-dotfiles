@@ -68,7 +68,9 @@ in
     environment.etc.exports = lib.mkIf exportLibrary {
       text = "${library} -mapall=${account}:${account} ${lib.concatStringsSep " " cfg.nfsClients}\n";
     };
-    system.activationScripts.launchd.text = lib.mkBefore (
+    # Boot activation refreshes etc but skips the launchd hook. Run after
+    # media-nfs installs the boot files (mkAfter, order 1500).
+    system.activationScripts.etc.text = lib.mkOrder 1600 (
       ''
         /usr/bin/install -d -o root -g ${account} -m 0750 ${home}
         /usr/bin/install -d -o ${account} -g ${account} -m 0700 ${home}/{data,cache,config,log}
@@ -76,9 +78,11 @@ in
       ''
       + lib.optionalString exportLibrary ''
         /usr/bin/install -d -o ${account} -g ${account} -m 0750 ${library} ${library}/{Movies,TV}
-        /sbin/nfsd checkexports
+        /sbin/nfsd checkexports || exit 1
         if /usr/bin/pgrep -x nfsd >/dev/null; then
           /sbin/nfsd update
+        else
+          /sbin/nfsd start
         fi
       ''
     );
