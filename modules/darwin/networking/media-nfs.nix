@@ -22,26 +22,30 @@ in
       text = ''
         library = "192.168.18.37"
         rpc_ports = "{ 111 2049 32765:32767 }"
-        table <media_nodes> const { ${lib.concatStringsSep " " clients} }
+        table <media_nodes> const persist { ${lib.concatStringsSep " " clients} }
         scrub-anchor "com.apple/*"
         nat-anchor "com.apple/*"
         rdr-anchor "com.apple/*"
         dummynet-anchor "com.apple/*"
 
-        # Deny only. Matching Talos TCP requests still traverse Apple and PIA.
-        block drop in quick on ! lo0 proto udp to any port $rpc_ports
-        block drop in quick on ! lo0 inet6 proto tcp to any port $rpc_ports
-        block drop in quick on ! lo0 inet proto tcp to ! $library port $rpc_ports
-        block drop in quick on ! en10 inet proto tcp to $library port $rpc_ports
-        block drop in quick on en10 inet proto tcp from ! <media_nodes> to $library port $rpc_ports
+        # PIA replays the root filter with pfctl -R. Keep table-dependent
+        # rules in a named child. Allowed traffic still traverses Apple and PIA.
+        anchor "local.media-nfs" quick {
+          block drop in quick on ! lo0 proto udp to any port $rpc_ports
+          block drop in quick on ! lo0 inet6 proto tcp to any port $rpc_ports
+          block drop in quick on ! lo0 inet proto tcp to ! $library port $rpc_ports
+          block drop in quick on ! en10 inet proto tcp to $library port $rpc_ports
+          block drop in quick on en10 inet proto tcp from ! <media_nodes> to $library port $rpc_ports
+        }
 
         anchor "com.apple/*"
         load anchor "com.apple" from "/etc/pf.anchors/com.apple"
       '';
     };
     # Apple can start PF before the separate Nix volume is mounted.
-    # Keep regular boot files and only adopt the observed stock versions.
+    # Adopt only stock files or the verified previous media PF configuration.
     system.activationScripts.checks.text = lib.mkAfter ''
+      mediaPfBackup=before-media
       checkMediaFile() {
         local file="/etc/$1" expected="$2" digest
         if [[ ! -f "$file" || -L "$file" ]]; then
@@ -52,6 +56,14 @@ in
           return
         fi
         digest=$(/usr/bin/shasum -a 256 "$file")
+        if [[ "$1" == pf.conf && "$digest" == "edd3889e4bd87e20cc50e2b8bd4e24e017ec79d9adbea458d3e08cc0b161c962  $file" ]]; then
+          # Preserve the stock backup and keep the previous Nix rules for rollback.
+          [[ -f "$file.before-media" && ! -L "$file.before-media" ]] || exit 1
+          [[ "$(/usr/bin/shasum -a 256 "$file.before-media")" == "$expected  $file.before-media" ]] || exit 1
+          [[ ! -e "$file.before-anchor" && ! -L "$file.before-anchor" ]] || exit 1
+          mediaPfBackup=before-anchor
+          return
+        fi
         if [[ "$digest" != "$expected  $file" || -e "$file.before-media" || -L "$file.before-media" ]]; then
           echo "Review $file and its backup before activation" >&2
           exit 1
@@ -66,7 +78,11 @@ in
         file="/etc/$name"
         sourceFile="$systemConfig/etc/media-server/$name"
         if ! /usr/bin/cmp -s "$sourceFile" "$file"; then
-          /bin/ln "$file" "$file.before-media" || exit 1
+          backup=before-media
+          if [[ "$name" == pf.conf ]]; then
+            backup="$mediaPfBackup"
+          fi
+          /bin/ln "$file" "$file.$backup" || exit 1
           tempFile=$(/usr/bin/mktemp "$file.XXXXXXXX") || exit 1
           /usr/bin/install -o root -g wheel -m 0644 "$sourceFile" "$tempFile" || exit 1
           /bin/mv -f "$tempFile" "$file" || exit 1
