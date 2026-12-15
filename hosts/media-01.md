@@ -214,12 +214,24 @@ rpcinfo -p localhost
 ```
 
 Verify the quick media anchor precedes the Apple and PIA filter anchors,
-its 15 expanded deny rules are present, and the table contains exactly the
+the NFS and additional inbound deny rules are present, and the table contains exactly the
 two Talos addresses. Verify PIA, Tailscale Serve and the fixed RPC ports.
 Keep Block All enabled until these checks pass and unrelated listeners
 are protected. To undo only the anchor migration, restore the verified
 `pf.conf.before-anchor` from the console before reverting the generation
 and rebooting. Keep the original `.before-media` backups.
+
+The inbound guard blocks new TCP connections outside the NFS ports on
+non-loopback interfaces. It also blocks low UDP service ports except
+DHCP client ports and blocks mDNS. The NFS-specific rules continue to
+restrict NFS to the two Talos addresses. Quota RPC is disabled because
+the import workflow does not query NFS quotas. Keep Block All enabled
+during this rollout. After startup and PIA reconnect, check Tailscale SSH
+and Jellyfin and confirm quota RPC is absent from `rpcinfo -p localhost`.
+Before relaxing Block All, verify the live guards and review the remaining
+application allowances. To revert this stage, restore both verified
+`.before-inbound-guard` files at the console, switch to the previous
+generation, and reboot.
 
 For rollback, stop the Kubernetes importers. From the console, verify and
 restore the original backups for each changed file (`/etc/pf.conf` and
