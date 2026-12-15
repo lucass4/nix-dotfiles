@@ -43,20 +43,25 @@ in
 {
   options.mediaServer.monitoring.enable = lib.mkEnableOption "private media host metrics";
   config = lib.mkIf cfg.enable {
-    launchd.daemons.media-node-exporter.serviceConfig = {
-      Label = "local.media-server.exporter";
-      UserName = username;
-      ProgramArguments = [ "${exporter}" ];
-      RunAtLoad = true;
-      KeepAlive = true;
-      ThrottleInterval = 30;
+    # nix-darwin wraps command with /bin/wait4path before executing store paths.
+    launchd.daemons.media-node-exporter = {
+      command = "${exporter}";
+      serviceConfig = {
+        Label = "local.media-server.exporter";
+        UserName = username;
+        RunAtLoad = true;
+        KeepAlive = true;
+        ThrottleInterval = 30;
+      };
     };
-    launchd.daemons.media-sensors.serviceConfig = {
-      Label = "local.media-server.sensors";
-      UserName = username;
-      ProgramArguments = [ "${sensors}" ];
-      RunAtLoad = true;
-      StartInterval = 30;
+    launchd.daemons.media-sensors = {
+      command = "${sensors}";
+      serviceConfig = {
+        Label = "local.media-server.sensors";
+        UserName = username;
+        RunAtLoad = true;
+        StartInterval = 30;
+      };
     };
   };
 }
