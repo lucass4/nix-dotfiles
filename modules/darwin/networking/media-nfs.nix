@@ -1,11 +1,32 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   clients = config.mediaServer.jellyfin.nfsClients;
+  firewall = "/usr/libexec/ApplicationFirewall/socketfilterfw";
+  expectedPf = pkgs.writeText "media-nfs-pf.conf" config.environment.etc."media-server/pf.conf".text;
+  expectedExports = pkgs.writeText "media-nfs-exports" config.environment.etc.exports.text;
+  applyFirewall = pkgs.writeShellScript "media-nfs-application-firewall" ''
+    exec /bin/bash ${./media-nfs-application-firewall.sh} ${expectedPf} ${expectedExports} ${lib.escapeShellArgs clients}
+  '';
 in
 {
   # Only imported on media-01. Apple loads pf.conf at boot. Never reload
   # the main ruleset during activation, since PIA adds its own live anchor.
   config = lib.mkIf (clients != [ ]) {
+    # Reassert the restrictive policy during boot before the NFS startup hook.
+    launchd.daemons.media-nfs-application-firewall = {
+      command = "${applyFirewall}";
+      serviceConfig = {
+        Label = "local.media-server.nfs-firewall";
+        RunAtLoad = true;
+        StartInterval = 15;
+      };
+    };
+
     environment.etc."media-server/nfs.conf" = {
       text = ''
         nfs.server.port=2049
@@ -105,6 +126,7 @@ in
           /bin/mv -f "$tempFile" "$file" || exit 1
         fi
       done
+      ${firewall} --setblockall on || exit 1
     '';
   };
 }

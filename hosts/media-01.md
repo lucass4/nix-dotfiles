@@ -199,39 +199,44 @@ read/write access from both Talos nodes before enabling automatic imports.
 If the existing firewall blocks NFS, verify a LAN-only firewall change
 separately before proceeding.
 
-The first firewall stage keeps Block All enabled. NFS clients will still
-be blocked. Activation writes regular boot files for PF and NFS, preserving
-their original versions with the suffix `.before-media`. It does not reload
-the live PF rules. Avoid reloading the main ruleset while PIA is running.
-The upgrade from the previous Nix rules also saves `/etc/pf.conf.before-anchor`.
-After a planned reboot and again after a supervised PIA reconnect, run
+Nix writes the PF and NFS boot files and preserves the original backups.
+The macOS application firewall starts with Block All. The
+`local.media-server.nfs-firewall` job verifies the live PF filter, the two
+Talos addresses and the export before configuring the three RPC app
+exceptions. It checks every 15 seconds and restores Block All if a check
+fails. A change between checks can take one interval to detect. PF stays
+the packet-level enforcement for the Talos source addresses.
+
+After a switch, a reboot or a PIA reconnect, verify the job exited
+successfully, the application firewall is enabled, and the quick anchor
+precedes Apple and PIA.
 
 ```sh
+sudo launchctl print system/local.media-server.nfs-firewall
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
 sudo /sbin/pfctl -s rules
 sudo /sbin/pfctl -a local.media-nfs -s rules
 sudo /sbin/pfctl -t media_nodes -T show
 rpcinfo -p localhost
 ```
 
-Verify the quick media anchor precedes the Apple and PIA filter anchors,
-the NFS and additional inbound deny rules are present, and the table contains exactly the
-two Talos addresses. Verify PIA, Tailscale Serve and the fixed RPC ports.
-Keep Block All enabled until these checks pass and unrelated listeners
-are protected. To undo only the anchor migration, restore the verified
-`pf.conf.before-anchor` from the console before reverting the generation
-and rebooting. Keep the original `.before-media` backups.
+Check that quota RPC is absent. Verify read/write and `449:449` ownership
+from both Talos nodes and confirm NFS is denied from another LAN host.
 
-The inbound guard blocks new TCP connections outside the NFS ports on
-non-loopback interfaces. It also blocks low UDP service ports except
-DHCP client ports and blocks mDNS. The NFS-specific rules continue to
-restrict NFS to the two Talos addresses. Quota RPC is disabled because
-the import workflow does not query NFS quotas. Keep Block All enabled
-during this rollout. After startup and PIA reconnect, check Tailscale SSH
-and Jellyfin and confirm quota RPC is absent from `rpcinfo -p localhost`.
-Before relaxing Block All, verify the live guards and review the remaining
-application allowances. To revert this stage, restore both verified
-`.before-inbound-guard` files at the console, switch to the previous
-generation, and reboot.
+To return to Block All immediately, stop the firewall job before setting
+Block All. To retire the three exceptions, block each executable again.
+This rollback needs no change to either boot file.
+
+```sh
+sudo launchctl bootout system/local.media-server.nfs-firewall
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setblockall on
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp /sbin/nfsd
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp /usr/sbin/rpcbind
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp /usr/sbin/rpc.lockd
+```
+
+Switch to the previous generation before rebooting to keep the job retired.
+If reverting the entire NFS export, use the file recovery steps below.
 
 For rollback, stop the Kubernetes importers. From the console, verify and
 restore the original backups for each changed file (`/etc/pf.conf` and
