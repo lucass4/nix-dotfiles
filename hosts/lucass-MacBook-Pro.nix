@@ -7,6 +7,7 @@
   mediaServer = {
     power.closedLid = true;
     jellyfin.enable = true;
+    monitoring.enable = true;
     networking = {
       pia.enable = true;
       tailscale.enable = true;
