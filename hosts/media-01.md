@@ -133,6 +133,41 @@ and automatic port mapping off. Add media under `/Users/Shared/Media`.
 Grant the _jellyfin group read and directory traversal access to imports.
 This is an internal SSD directory. No external disk is mounted or formatted.
 
+### Permanent library over NFS
+
+`mediaServer.jellyfin.nfsClients` declares the two Talos client addresses.
+nix-darwin manages `/etc/exports` and creates the dedicated Movies and TV
+directories under `/Users/Shared/Media/Library`. The native Apple NFS service
+uses this file and maps incoming requests to the unprivileged Jellyfin
+account. Add these local folders as Movies and TV libraries in Jellyfin
+and enable real-time monitoring and periodic library scans.
+
+Before activation, verify the fixed LAN addresses and review any existing
+`/etc/exports` configuration so other exports are preserved. Build the
+Intel generation using the locked inputs, then switch on media-01 after
+review. Check `sudo /sbin/nfsd checkexports`, `/sbin/nfsd status`, and
+`/usr/sbin/showmount -e 127.0.0.1`. Verify an NFSv3 TCP mount and mapped
+read/write access from both Talos nodes before enabling automatic imports.
+If the existing firewall blocks NFS, verify a LAN-only firewall change
+separately before proceeding.
+
+The first firewall stage keeps Block All enabled. NFS clients will still
+be blocked. Activation writes regular boot files for PF and NFS, preserving
+their original versions with the suffix `.before-media`. It does not reload
+the live PF rules. Avoid reloading the main ruleset while PIA is running.
+After a planned console reboot, check `sudo pfctl -s rules`, RPC ports with
+`rpcinfo -p localhost`, PIA connectivity and Tailscale Serve. Verify other
+listeners remain protected before any application firewall change.
+
+For rollback, stop the Kubernetes importers. From the console, verify and
+restore the original backups for each changed file (`/etc/pf.conf` and
+`/etc/nfs.conf`). A generation switch alone leaves these files in place.
+Switch to the previous
+nix-darwin generation and stop the Apple NFS service if it has no remaining
+exports. Reboot and verify the expected rules and exports. Preserve the library directories
+and files. The download client can continue using its independent staging
+volume while media-01 is unavailable.
+
 ### Verify private access
 
 Existing configuration is preserved during upgrades. Confirm in Dashboard →
