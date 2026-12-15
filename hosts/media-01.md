@@ -203,9 +203,23 @@ The first firewall stage keeps Block All enabled. NFS clients will still
 be blocked. Activation writes regular boot files for PF and NFS, preserving
 their original versions with the suffix `.before-media`. It does not reload
 the live PF rules. Avoid reloading the main ruleset while PIA is running.
-After a planned console reboot, check `sudo pfctl -s rules`, RPC ports with
-`rpcinfo -p localhost`, PIA connectivity and Tailscale Serve. Verify other
-listeners remain protected before any application firewall change.
+The upgrade from the previous Nix rules also saves `/etc/pf.conf.before-anchor`.
+After a planned reboot and again after a supervised PIA reconnect, run
+
+```sh
+sudo /sbin/pfctl -s rules
+sudo /sbin/pfctl -a local.media-nfs -s rules
+sudo /sbin/pfctl -t media_nodes -T show
+rpcinfo -p localhost
+```
+
+Verify the quick media anchor precedes the Apple and PIA filter anchors,
+its 15 expanded deny rules are present, and the table contains exactly the
+two Talos addresses. Verify PIA, Tailscale Serve and the fixed RPC ports.
+Keep Block All enabled until these checks pass and unrelated listeners
+are protected. To undo only the anchor migration, restore the verified
+`pf.conf.before-anchor` from the console before reverting the generation
+and rebooting. Keep the original `.before-media` backups.
 
 For rollback, stop the Kubernetes importers. From the console, verify and
 restore the original backups for each changed file (`/etc/pf.conf` and
