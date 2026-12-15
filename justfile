@@ -25,6 +25,16 @@ setup:
 build:
     darwin-rebuild build --flake '.#{{darwin_host}}'
 
+# Authorize one immediate FileVault restart on the Intel media host
+[confirm("Restart media-01 now? Save work first. FileVault protection is temporarily reduced.")]
+media-restart:
+    #!/bin/bash
+    set -eu
+    [[ -t 0 && -t 1 ]] || { echo "Use an interactive terminal." >&2; exit 1; }
+    [[ "$(/usr/sbin/scutil --get LocalHostName)" == lucass-MacBook-Pro ]] || { echo "Run on media-01." >&2; exit 1; }
+    [[ "$(/usr/bin/fdesetup isactive)" == true && "$(/usr/bin/fdesetup supportsauthrestart)" == true ]] || { echo "Active FileVault with authenticated restart support is required." >&2; exit 1; }
+    exec /usr/bin/sudo /usr/bin/fdesetup authrestart
+
 # Build and activate system configuration
 switch:
     sudo darwin-rebuild switch --flake '.#{{darwin_host}}'

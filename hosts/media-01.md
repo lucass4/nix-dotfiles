@@ -34,6 +34,35 @@ ssh -o BatchMode=yes -o PreferredAuthentications=publickey "lucas@$MEDIA_DNS" 'i
 Keep a local console available during setup. FileVault remains enabled.
 Plan for local disk unlock after a cold boot.
 
+## Planned restarts with FileVault
+
+For a planned restart, connect AC power, save open work and pause library
+writes. Keep someone at the console for the first test. From an interactive
+terminal on the Mac or an authorized SSH session with a TTY, run the
+following from this checkout.
+
+```sh
+just media-restart
+```
+
+Confirm the immediate restart and authenticate at the native sudo and
+FileVault prompts. Never put a password or recovery key in the command,
+a script or the flake. The recipe can run directly from the checkout.
+Applying a Nix generation never invokes it.
+
+Apple's `fdesetup authrestart` temporarily retains an unlock key, reducing
+physical protection until the next successful unlock. It authorizes one
+restart. The Mac may remain at the login window while system services run.
+A cold boot, power loss, ordinary restart or failed authenticated restart
+can still require local disk unlock. Keep FileVault enabled.
+
+Before signing in graphically, reconnect over SSH and check `uptime`,
+`fdesetup status`, `media-tailscale serve status`, `nfsd status` and
+`rpcinfo -p localhost`. Verify PIA and Jellyfin using the checks below.
+If SSH stays unavailable, inspect the console for a FileVault prompt and
+check PIA before Tailscale. If the recipe refuses to run, plan a supervised
+restart with local unlock.
+
 ## Power and recovery
 
 Check `pmset -g custom`. AC sleep should be 0 and battery sleep 1.
