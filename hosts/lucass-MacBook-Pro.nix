@@ -1,12 +1,20 @@
 {
   imports = [
+    ../modules/darwin/networking/media-nfs.nix
     ../modules/darwin/media-server
     ../modules/darwin/networking
   ];
 
   mediaServer = {
     power.closedLid = true;
-    jellyfin.enable = true;
+    jellyfin = {
+      enable = true;
+      nfsClients = [
+        "192.168.18.35"
+        "192.168.18.36"
+      ];
+    };
+    monitoring.enable = true;
     networking = {
       pia.enable = true;
       tailscale.enable = true;

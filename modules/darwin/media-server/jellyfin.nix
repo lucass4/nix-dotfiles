@@ -9,6 +9,8 @@ let
   cfg = config.mediaServer.jellyfin;
   home = "/var/lib/jellyfin";
   account = "_jellyfin";
+  library = "/Users/Shared/Media/Library";
+  exportLibrary = cfg.nfsClients != [ ];
   server = pkgs.fetchurl {
     name = "server.tar.xz";
     url = "https://repo.jellyfin.org/files/server/macos/stable/v12.4/amd64/jellyfin_12.4-amd64.tar.xz";
@@ -34,6 +36,11 @@ in
 {
   options.mediaServer.jellyfin = {
     enable = lib.mkEnableOption "native Jellyfin for Intel macOS";
+    nfsClients = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "([0-9]{1,3}[.]){3}[0-9]{1,3}");
+      default = [ ];
+      description = "LAN IPv4 addresses authorized to mount the permanent Jellyfin library over NFS.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = package;
@@ -58,11 +65,23 @@ in
         description = "Jellyfin";
       };
     };
-    system.activationScripts.launchd.text = lib.mkBefore ''
-      /usr/bin/install -d -o root -g ${account} -m 0750 ${home}
-      /usr/bin/install -d -o ${account} -g ${account} -m 0700 ${home}/{data,cache,config,log}
-      /usr/bin/install -d -o ${username} -g ${account} -m 0750 /Users/Shared/Media
-    '';
+    environment.etc.exports = lib.mkIf exportLibrary {
+      text = "${library} -mapall=${account}:${account} ${lib.concatStringsSep " " cfg.nfsClients}\n";
+    };
+    system.activationScripts.launchd.text = lib.mkBefore (
+      ''
+        /usr/bin/install -d -o root -g ${account} -m 0750 ${home}
+        /usr/bin/install -d -o ${account} -g ${account} -m 0700 ${home}/{data,cache,config,log}
+        /usr/bin/install -d -o ${username} -g ${account} -m 0750 /Users/Shared/Media
+      ''
+      + lib.optionalString exportLibrary ''
+        /usr/bin/install -d -o ${account} -g ${account} -m 0750 ${library} ${library}/{Movies,TV}
+        /sbin/nfsd checkexports
+        if /usr/bin/pgrep -x nfsd >/dev/null; then
+          /sbin/nfsd update
+        fi
+      ''
+    );
     launchd.daemons.jellyfin.serviceConfig = {
       Label = "local.media-server.jellyfin";
       UserName = account;
