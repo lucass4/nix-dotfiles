@@ -1,0 +1,12 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Scan staged changes for secrets
+        language: system
+        # Resolve the scanner from HEAD so staged files stay out of the Nix store.
+        entry: >-
+          nix --extra-experimental-features "nix-command flakes" run --no-write-lock-file
+          git+file:.?ref=HEAD#gitleaks -- git --pre-commit --staged --redact --no-banner
+        pass_filenames: false
+        always_run: true

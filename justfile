@@ -1,7 +1,10 @@
 # Dotfiles management with Just
 # Run `just` to list recipes.
 
-darwin_host := if os() == "macos" { `scutil --get LocalHostName` } else { "" }
+# Store the machine-to-profile mapping only in this clone's .git/config.
+darwin_host := if os() == "macos" { `git config --local --get "dotfiles.$(/usr/sbin/scutil --get LocalHostName).profile" || true` } else { "" }
+# A build is safe to preview by architecture. Activation requires a choice.
+build_host := if darwin_host != "" { darwin_host } else if arch() == "aarch64" { "mac-arm" } else { "mac-intel" }
 
 # Standalone Home Manager also works before flakes are enabled globally.
 export NIX_CONFIG := env("NIX_CONFIG", "") + "\nextra-experimental-features = nix-command flakes"
@@ -71,22 +74,25 @@ setup:
 # Build system configuration (doesn't activate)
 [macos]
 build:
-    nix build --no-write-lock-file '.#darwinConfigurations.{{darwin_host}}.system'
+    nix build --no-write-lock-file '.#darwinConfigurations.{{build_host}}.system'
 
 # Authorize one immediate FileVault restart on the Intel media host
 [macos]
-[confirm("Restart media-01 now? Save work first. FileVault protection is temporarily reduced.")]
+[confirm("Restart the Intel media server now? Save work first. FileVault protection is temporarily reduced.")]
 media-restart:
     #!/bin/bash
     set -eu
     [[ -t 0 && -t 1 ]] || { echo "Use an interactive terminal." >&2; exit 1; }
-    [[ "$(/usr/sbin/scutil --get LocalHostName)" == lucass-MacBook-Pro ]] || { echo "Run on media-01." >&2; exit 1; }
+    # Ignore command-line profile overrides for a restart.
+    name=$(/usr/sbin/scutil --get LocalHostName)
+    [[ "$(git config --local --get "dotfiles.$name.profile")" == mac-intel ]] || { echo "This Mac is not registered as the Intel media server." >&2; exit 1; }
     [[ "$(/usr/bin/fdesetup isactive)" == true && "$(/usr/bin/fdesetup supportsauthrestart)" == true ]] || { echo "Active FileVault with authenticated restart support is required." >&2; exit 1; }
     exec /usr/bin/sudo /usr/bin/fdesetup authrestart
 
 # Build and activate system configuration
 [macos]
 switch:
+    @test -n '{{darwin_host}}' || { echo "Register this Mac as described in README.md or pass darwin_host explicitly." >&2; exit 1; }
     sudo darwin-rebuild switch --flake '.#{{darwin_host}}'
 
 # Show diff between current and new configuration
@@ -169,6 +175,10 @@ lint:
 # Fail on unused Nix code
 deadcode:
     nix develop --no-write-lock-file -c deadnix --fail .
+
+# Scan committed history, including merge resolutions. Override Git's relative dates.
+secrets:
+    nix run --no-write-lock-file .#gitleaks -- git --redact --no-banner --log-opts="--date=default --format=medium --diff-merges=first-parent HEAD"
 
 # Run read-only repository checks for every host
 ci: fmt-check lint deadcode check

@@ -95,7 +95,9 @@
           };
 
           formatter = pkgs.nixpkgs-fmt;
-          packages = bootstrap // lib.optionalAttrs ubuntu {
+          packages = bootstrap // {
+            inherit (pkgs) gitleaks;
+          } // lib.optionalAttrs ubuntu {
             # Build the native checks together without enumerating other platforms.
             ubuntu-build = pkgs.linkFarm "ubuntu-build" config.checks;
           };
@@ -116,6 +118,7 @@
               deadnix
               git
               just
+              pre-commit
             ];
           };
         };

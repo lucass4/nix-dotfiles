@@ -7,8 +7,8 @@ and the extra tools each machine needs.
 | Profile | Platform | System and native packages |
 | --- | --- | --- |
 | [ubuntu](hosts/ubuntu/default.nix) | Ubuntu 26.04, x86-64 | Standalone Home Manager, APT and Snap |
-| [lucas](hosts/lucas/default.nix) | Apple Silicon | nix-darwin with Home Manager and Homebrew |
-| [lucass-MacBook-Pro](hosts/lucass-MacBook-Pro/default.nix) | Intel Mac | Pinned nix-darwin and Home Manager, manual Homebrew, [media services](hosts/media-01.md) |
+| [mac-arm](hosts/mac-arm/default.nix) | Apple Silicon | nix-darwin with Home Manager and Homebrew |
+| [mac-intel](hosts/mac-intel/default.nix) | Intel Mac | Pinned nix-darwin and Home Manager, manual Homebrew, [media services](hosts/mac-intel/media.nix) |
 
 Ghostty opens the `main` tmux session. Use `Ctrl-a` as the tmux prefix and
 `Ctrl-r` for Atuin history. Zsh sends desktop notifications for long commands.
@@ -111,20 +111,26 @@ them independently of `flake.lock`.
 
 Install [Nix](https://nixos.org/download) and enable flakes. Install Homebrew
 on Apple Silicon before the first switch. Configure GitHub SSH access, then
-build the system for your host. The examples below use the Apple Silicon
-profile. The Intel media host has its own [setup and recovery guide](hosts/media-01.md).
+build the system for your host. Use `mac-arm` on Apple Silicon and
+`mac-intel` on the Intel media server.
 
 ```bash
 git clone git@github.com:lucass4/nix-dotfiles.git ~/dotfiles
 cd ~/dotfiles
-nix develop -c just darwin_host=lucas build
-sudo nix --extra-experimental-features 'nix-command flakes' run .#darwin-rebuild -- switch --flake '.#lucas'
+profile=mac-arm
+git config --local "dotfiles.$(/usr/sbin/scutil --get LocalHostName).profile" "$profile"
+nix develop -c just build
+sudo nix --extra-experimental-features 'nix-command flakes' run .#darwin-rebuild -- switch --flake ".#$profile"
 ```
 
-The bootstrap command uses the same nix-darwin revision as the host.
-After the first switch, use `just build`, `just diff` and `just switch`.
-These default to the Mac's LocalHostName. Pass `darwin_host=lucas` to Just
-if your local name differs.
+**Existing Macs** also need the `profile` and `git config` lines once per
+checkout. Repeat them after renaming the Mac. The association stays in
+`.git/config` and leaves the system hostname unchanged.
+
+After bootstrap, use `just build`, `just diff` and `just switch`. Without
+a local mapping, builds default to the current architecture and switches
+require an explicit profile. For a one-off selection, use
+`just darwin_host=mac-arm build` or `just darwin_host=mac-arm switch`.
 
 ### Migrating an existing Apple Silicon machine
 
@@ -145,6 +151,7 @@ existing package policy.
 | `just fmt` | Format Nix files |
 | `just check` | Evaluate every host, formatter, development shell and check |
 | `just ci` | Check formatting, run statix and deadnix, then run `just check` |
+| `just secrets` | Scan the current branch's history with Gitleaks |
 | `just build` | Build the local configuration without activating it |
 | `just switch` | Activate the local configuration |
 | `just update-nix` | Refresh the regular Nixpkgs, nix-darwin and Home Manager inputs |
@@ -171,29 +178,16 @@ When adapting this configuration, change the host username and
 [Git identity and signing key](modules/home/cli/git.nix). Keep credentials
 and private host details out of Git.
 
+## Before committing
+
+Run `nix develop -c pre-commit install` once per clone. The hook uses the
+committed flake's Gitleaks package to check staged changes. To run it
+manually, use `pre-commit run gitleaks`. GitHub Actions runs
+`just secrets` on every push and pull request, including docs-only changes.
+
 Run `just ci` and `just build` before pushing. CI evaluates both Mac systems
 and builds the Ubuntu configuration on Linux. Run a native build on each
 affected Mac before switching.
-
-## Tailscale on a second Mac
-
-From the repository root on the **client Mac** (macOS 13+ with Homebrew), run
-
-```sh
-./scripts/setup-tailscale-client
-```
-
-`just tailscale-client` runs the same installer. It opens an existing app
-or installs Homebrew’s current standalone `tailscale-app` cask. Approve the
-macOS VPN configuration and sign in to the server’s tailnet. No auth key
-or server state is needed. This does not run a system switch. The Apple
-Silicon Homebrew configuration also retains the cask on future rebuilds.
-
-On the server, run `./scripts/media-tailscale serve status`. From the client,
-open the listed HTTPS address with `/health` appended and expect `Healthy`.
-Use the same address without the path in Jellyfin. For SSH, use the DNS
-name without the scheme and verify the host key against the server console.
-See the [server setup and recovery guide](hosts/media-01.md).
 
 ## Intel Mac updates
 

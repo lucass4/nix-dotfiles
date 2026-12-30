@@ -1,7 +1,7 @@
 {
   darwin = {
-    lucas = import ./lucas;
-    lucass-MacBook-Pro = import ./lucass-MacBook-Pro;
+    mac-arm = import ./mac-arm;
+    mac-intel = import ./mac-intel;
   };
   home.ubuntu = import ./ubuntu;
 }

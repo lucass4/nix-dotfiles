@@ -50,6 +50,7 @@ just diff          # macOS only, compare system generations
 just check         # Evaluate all hosts without building
 just fmt           # Format all Nix files
 just ci            # Check formatting, statix, deadnix and all hosts
+just secrets       # Scan the current branch's committed history
 
 # Ubuntu only
 just switch-home        # Apply only the user profile
@@ -470,6 +471,11 @@ home.packages = with pkgs; [
 ## Testing & Validation
 
 ### Pre-Commit Checklist
+
+Install the staged Gitleaks check once per clone with
+`nix develop -c pre-commit install`. Keep host aliases generic and store
+machine names only in the [local Git mapping](README.md#macos-quick-start).
+Keep server setup and recovery notes in the separate private checkout.
 
 Before committing or pushing changes:
 

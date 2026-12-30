@@ -5,13 +5,13 @@ public flake keys. The host selects the system, username and optional modules.
 
 | Host | Configuration | Extra modules |
 | --- | --- | --- |
-| [lucas](lucas/default.nix) | `darwinConfigurations.lucas` | Workstation tools and managed Homebrew |
-| [lucass-MacBook-Pro](lucass-MacBook-Pro/default.nix) | `darwinConfigurations.lucass-MacBook-Pro` | [Intel media server](lucass-MacBook-Pro/media.nix) |
+| [mac-arm](mac-arm/default.nix) | `darwinConfigurations.mac-arm` | Workstation tools and managed Homebrew |
+| [mac-intel](mac-intel/default.nix) | `darwinConfigurations.mac-intel` | [Intel media server](mac-intel/media.nix) |
 | [ubuntu](ubuntu/default.nix) | `homeConfigurations.ubuntu` | GNOME desktop and workstation tools |
 
 ## Adding a machine
 
-1. Create `hosts/<name>/default.nix` using the closest host as a template.
+1. Pick a generic profile name and create `hosts/<name>/default.nix` using the closest host as a template.
    Set `system` and `username`. Both constructors import shared Home Manager
    defaults and one platform module. Add optional Home Manager modules to
    `homeModules`.
@@ -26,6 +26,8 @@ public flake keys. The host selects the system, username and optional modules.
    `nix build --no-link .#homeConfigurations.laptop.activationPackage` for
    a standalone profile. The Ubuntu switch and package recipes target the
    `ubuntu` profile and Ubuntu 26.04 specifically.
+6. On macOS, [register the profile locally](../README.md#macos-quick-start)
+   before using `just switch`. Keep device names and operational notes private.
 
 [mk-darwin.nix](../lib/mk-darwin.nix) and [mk-home.nix](../lib/mk-home.nix)
 construct the outputs. [flake.nix](../flake.nix) selects the Intel pins and

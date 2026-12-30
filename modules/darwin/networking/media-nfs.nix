@@ -13,7 +13,7 @@ let
   '';
 in
 {
-  # Only imported on media-01. Apple loads pf.conf at boot. Never reload
+  # Only imported on the Intel Mac. Apple loads pf.conf at boot. Never reload
   # the main ruleset during activation, since PIA adds its own live anchor.
   config = lib.mkIf (clients != [ ]) {
     # Reassert the restrictive policy during boot before the NFS startup hook.

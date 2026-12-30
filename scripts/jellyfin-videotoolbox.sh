@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 pkg=$(nix build --no-link --no-write-lock-file --print-out-paths \
-  .#darwinConfigurations.lucass-MacBook-Pro.config.mediaServer.jellyfin.package)
+  .#darwinConfigurations.mac-intel.config.mediaServer.jellyfin.package)
 ffmpeg=(/usr/bin/sudo -u _jellyfin "$pkg/tools/ffmpeg" -nostdin -loglevel error)
 /usr/bin/sudo -v
 /usr/bin/curl -fsS http://127.0.0.1:8096/health
