@@ -1,12 +1,14 @@
 # dotfiles
 
-A batteries-included macOS setup powered by Nix: **nix-darwin** for system configuration + **Home Manager** for your shell/editor/dev tooling.
+Shared Home Manager dotfiles for **macOS and Ubuntu Desktop**. Macs use
+nix-darwin and Homebrew. [Ubuntu setup](#ubuntu-desktop) uses APT for
+system packages and standalone Home Manager for the developer environment.
 
 This repo is opinionated (terminal-first: Ghostty → tmux → Helix) but modular, so you can steal individual pieces or adopt the whole thing.
 
 ## Why you might like this
 
-- **One-command rebuilds:** `just switch` applies the full machine config.
+- **One-command rebuilds:** `just switch` applies the Mac system or Ubuntu user profile.
 - **Declarative Homebrew:** taps/casks/brews tracked in git (no “mystery laptop state”).
 - **Polished terminal workflow:** tmux sessions persist (resurrect/continuum), fuzzy helpers, Catppuccin theme across tools.
 - **Shell QoL everywhere:** Atuin history search on `Ctrl-r`, zoxide, modern defaults (`eza`, `rg`, `bat`, `trash`, `dust`), macOS notifications for long commands.
@@ -25,7 +27,56 @@ nix develop -c just help
 nix develop -c just show
 ```
 
-## Quick start
+## Ubuntu Desktop
+
+This profile targets Ubuntu 26.04 LTS on Intel or AMD PCs with the
+`lucas` login and `/home/lucas`. Use the default Wayland desktop.
+Ubuntu owns drivers, updates and services. Nix manages Ghostty, tmux,
+Zsh, Helix, Git, the language toolchains, Kubernetes and Terraform
+tools, Codex and Claude Code.
+
+On a fresh install, open Terminal and run the following as `lucas`.
+
+```bash
+sudo apt update
+sudo apt install git just
+git clone https://github.com/lucass4/nix-dotfiles.git ~/dotfiles
+cd ~/dotfiles
+just ubuntu-apt
+```
+
+The APT list is in [justfile](justfile). Re-run `just ubuntu-apt` to
+install missing prerequisites. It never prunes packages. For a local
+Docker daemon, optionally run `sudo apt install docker.io docker-compose-v2`.
+Docker group membership grants root-level access and is left unchanged.
+
+Install [Nix in multi-user mode](https://nixos.org/download/#nix-install-linux)
+once if it is missing. Open a new terminal after installation.
+
+```bash
+cd ~/dotfiles
+just build
+just switch
+```
+
+Run both commands as your normal user. The build uses `flake.lock`
+without activation. The switch uses the pinned Home Manager CLI and backs
+up conflicting files with a `.before-ubuntu` suffix. If a backup already
+exists, review and move it before retrying. Keep at least 15 GiB free.
+
+Sign out and back in for desktop launchers and fonts. Launch Ghostty
+for Zsh and tmux. The system login shell stays unchanged. Git uses SSH
+for GitHub and signs commits by default. Configure your GitHub SSH key
+and existing signing key locally before pushing or committing. Sign in
+to the AI CLIs separately. No credentials are provisioned here.
+
+For later changes, run `just build` and `just switch` again. To roll
+back, use `home-manager generations` to find the previous generation
+and run its `/nix/store/…-home-manager-generation/activate` script.
+On the first installation, use `home-manager uninstall` if needed and
+restore the saved files. APT packages remain installed.
+
+## macOS quick start
 
 Clone anywhere (examples use `~/dotfiles`) and explore the available commands:
 

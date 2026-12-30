@@ -82,7 +82,7 @@
     trash-cli
     glow
     bottom
-    reattach-to-user-namespace
+  ] ++ lib.optional stdenv.isDarwin reattach-to-user-namespace ++ [
     tree
     httpstat
     curlie
@@ -108,11 +108,12 @@
     silver-searcher-ng
     taskwarrior3
     taskwarrior-tui
-    (if stdenv.hostPlatform.isx86_64 then
-      terminal-notifier.overrideAttrs (old: {
-        # The upstream 10.10 target requires libarclite, absent in modern Clang.
-        xcbuildFlags = old.xcbuildFlags ++ [ "MACOSX_DEPLOYMENT_TARGET=11.0" ];
-      })
+    (if stdenv.isLinux then libnotify else if stdenv.hostPlatform.isx86_64 then
+      terminal-notifier.overrideAttrs
+        (old: {
+          # The upstream 10.10 target requires libarclite, absent in modern Clang.
+          xcbuildFlags = old.xcbuildFlags ++ [ "MACOSX_DEPLOYMENT_TARGET=11.0" ];
+        })
     else terminal-notifier)
   ] ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 just
   ++ lib.optionals pkgs.stdenv.isDarwin [

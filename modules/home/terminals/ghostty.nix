@@ -1,7 +1,6 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 {
-  # Install Ghostty (using precompiled binary for faster installs)
-  home.packages = [ pkgs.ghostty-bin ];
+  home.packages = [ (if pkgs.stdenv.isDarwin then pkgs.ghostty-bin else pkgs.ghostty) ];
 
   # Ghostty configuration
   xdg.configFile."ghostty/config".text = ''
@@ -38,7 +37,7 @@
     command = ${pkgs.zsh}/bin/zsh -lc "${pkgs.tmux}/bin/tmux new-session -A -s main"
 
     # ── macOS Specific ────────────────────────
-    macos-option-as-alt = true
+    ${lib.optionalString pkgs.stdenv.isDarwin "macos-option-as-alt = true"}
 
     # ── Clipboard ─────────────────────────────
     clipboard-read = allow
