@@ -1,0 +1,26 @@
+name: Ubuntu Home Manager
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ubuntu.yml
+      - flake.nix
+      - flake.lock
+      - hosts/ubuntu.nix
+      - modules/home/**
+      - justfile
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Build the Ubuntu profile and pinned bootstrap CLI without activation
+        run: |
+          nix build --no-write-lock-file --no-link .#homeConfigurations.ubuntu.activationPackage .#home-manager

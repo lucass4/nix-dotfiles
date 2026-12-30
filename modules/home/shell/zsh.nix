@@ -1,5 +1,5 @@
 # Zsh shell configuration with plugins and aliases
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 {
   # Atuin - shell history with sync and search
   programs.atuin = {
@@ -114,7 +114,10 @@
                 message="✗ Command failed (''${elapsed}s, exit $exit_code): $cmd_name"
               fi
 
-              terminal-notifier -title "Terminal" -message "$message" -group auto-notify -sound default
+              ${if pkgs.stdenv.isDarwin then
+                ''terminal-notifier -title "Terminal" -message "$message" -group auto-notify -sound default''
+              else
+                ''notify-send "Terminal" "$message"''}
             fi
           fi
 
@@ -188,11 +191,11 @@
       tf = "terraform";
 
       # Misc
-      assume = "source ${if pkgs.stdenv.hostPlatform.isx86_64 then "/usr/local" else "/opt/homebrew"}/bin/assume";
+      assume = "source ${if pkgs.stdenv.isLinux then pkgs.granted else if pkgs.stdenv.hostPlatform.isx86_64 then "/usr/local" else "/opt/homebrew"}/bin/assume";
       fz = "fzf --preview 'bat --style=numbers --color=always --line-range :500 {}' --bind 'enter:become(hx {})'";
       findport = "sudo lsof -iTCP -sTCP:LISTEN -n -P | grep";
-      clean-dsstore = "fd -H '\\.DS_Store$' -x rm";
-      rpassword = "tr -dc A-Za-z0-9 </dev/urandom | head -c 20 | pbcopy";
+      clean-dsstore = lib.mkIf pkgs.stdenv.isDarwin "fd -H '\\.DS_Store$' -x rm";
+      rpassword = "tr -dc A-Za-z0-9 </dev/urandom | head -c 20 | ${if pkgs.stdenv.isDarwin then "pbcopy" else "wl-copy"}";
     };
   };
 }

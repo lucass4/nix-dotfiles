@@ -23,8 +23,12 @@
 #     `enabledPlugins` + `extraKnownMarketplaces` in settings.json below.
 #   - `projects/`, `history.jsonl`, `.credentials.json`, and the various
 #     caches: credentials and transcripts of real work. Never commit these.
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
+  # The saved status line points into a Mac-only plugin cache.
+  settings = if pkgs.stdenv.isDarwin then ./claude/settings.json else
+  pkgs.writeText "claude-settings.json" (builtins.toJSON
+    (removeAttrs (builtins.fromJSON (builtins.readFile ./claude/settings.json)) [ "statusLine" ]));
   claudeDir = "${config.home.homeDirectory}/.claude";
 in
 {
@@ -50,7 +54,7 @@ in
   home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     if [ ! -e "${claudeDir}/settings.json" ]; then
       $DRY_RUN_CMD mkdir -p "${claudeDir}"
-      $DRY_RUN_CMD cp $VERBOSE_ARG ${./claude/settings.json} "${claudeDir}/settings.json"
+      $DRY_RUN_CMD cp $VERBOSE_ARG ${settings} "${claudeDir}/settings.json"
       $DRY_RUN_CMD chmod $VERBOSE_ARG u+w "${claudeDir}/settings.json"
     fi
   '';

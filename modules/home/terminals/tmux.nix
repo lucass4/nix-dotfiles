@@ -1,5 +1,8 @@
 # Tmux terminal multiplexer configuration
 { pkgs, ... }:
+let
+  copy = if pkgs.stdenv.isDarwin then "pbcopy" else "wl-copy";
+in
 {
   programs.tmux = {
     enable = true;
@@ -70,7 +73,7 @@
       setw -g xterm-keys on                    # Enable xterm keys
 
       # Terminal settings
-      set -g default-shell $SHELL
+      set -g default-shell ${if pkgs.stdenv.isDarwin then "$SHELL" else "${pkgs.zsh}/bin/zsh"}
       set-option -sa terminal-overrides ",xterm*:Tc"
       set-option -ga terminal-features ",xterm-256color:RGB"
 
@@ -85,9 +88,9 @@
       bind-key -T copy-mode-vi v send -X begin-selection
       bind-key -T copy-mode-vi C-v send -X rectangle-toggle
       bind-key -T copy-mode-vi V send -X select-line
-      bind-key -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "pbcopy"
-      bind-key -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel "pbcopy"
-      bind-key -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "pbcopy"
+      bind-key -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "${copy}"
+      bind-key -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel "${copy}"
+      bind-key -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel "${copy}"
 
       # ── Pane Management ───────────────────────────────────────────────────────
 

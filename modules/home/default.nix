@@ -1,5 +1,5 @@
 # Home Manager configuration entry point
-{ ... }:
+{ pkgs, lib, ... }:
 {
   imports = [
     # Shell configuration
@@ -16,7 +16,6 @@
     ./cli/common.nix
     ./cli/git.nix
     ./cli/yazi.nix
-    ./cli/omp.nix
     ./cli/claude.nix
 
     # Development environments
@@ -31,8 +30,6 @@
   manual.manpages.enable = false;
 
   home.sessionVariables = {
-    LANG = "en_CA.UTF-8";
-    LC_ALL = "en_CA.UTF-8";
     KEYTIMEOUT = 1;
     EDITOR = "hx";
     VISUAL = "hx";
@@ -52,6 +49,9 @@
     SYSTEMD_COLORS = "true";
     COLORTERM = "truecolor";
     FZF_CTRL_R_OPTS = "--sort --exact";
+  } // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    LANG = "en_CA.UTF-8";
+    LC_ALL = "en_CA.UTF-8";
     BROWSER = "open -a Firefox";
     HOMEBREW_NO_AUTO_UPDATE = 1;
   };

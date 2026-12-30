@@ -1,5 +1,5 @@
 {
-  description = "Lucas Santanna's Nix-Darwin and Home Manager Configuration";
+  description = "Lucas Santanna's macOS and Ubuntu dotfiles";
 
   inputs = {
     # Nixpkgs - primary package source
@@ -49,6 +49,14 @@
 
       # Flake-wide configuration
       flake = {
+        homeConfigurations.ubuntu = inputs.home-manager.lib.homeManagerConfiguration {
+          pkgs = import inputs.nixpkgs {
+            system = "x86_64-linux";
+            config.allowUnfree = true;
+          };
+          modules = [ ./modules/home ./hosts/ubuntu.nix ];
+        };
+
         # Darwin system configurations
         darwinConfigurations =
           let
@@ -94,7 +102,7 @@
                       backupFileExtension = "backup";
 
                       users.${username} = {
-                        imports = [ ./modules/home ];
+                        imports = [ ./modules/home ./modules/home/cli/omp.nix ];
                       };
 
                       extraSpecialArgs = {
@@ -123,6 +131,11 @@
 
         # Formatter for `nix fmt`
         formatter = pkgs.nixpkgs-fmt;
+
+        # Bootstrap with the same Home Manager revision used by the profile.
+        packages = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          home-manager = inputs.home-manager.packages.${system}.home-manager;
+        };
 
         # Development shells
         devShells = {
