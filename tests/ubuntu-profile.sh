@@ -7,6 +7,8 @@ mkdir -p "$HOME"
 
 test -x "$generation/home-path/bin/wl-copy"
 test -x "$generation/home-path/bin/notify-send"
+test -x "$generation/home-path/bin/agy"
+test ! -e "$generation/home-path/bin/gemini"
 grep -F 'copy-pipe-and-cancel "wl-copy"' "$XDG_CONFIG_HOME/tmux/tmux.conf"
 if grep -q 'macos-option-as-alt' "$XDG_CONFIG_HOME/ghostty/config"; then
   echo "Unexpected macOS Ghostty setting on Ubuntu" >&2

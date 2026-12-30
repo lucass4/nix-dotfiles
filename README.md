@@ -15,6 +15,9 @@ Ghostty opens the `main` tmux session. Use `Ctrl-a` as the tmux prefix and
 Helix and tmux use the Wayland clipboard on Ubuntu and the system pasteboard on
 macOS. Git uses delta, SSH for GitHub and signed commits.
 
+Ubuntu and Apple Silicon use Antigravity CLI (`agy`) in place of Gemini CLI
+(`gemini`). The Apple Silicon host allows this specific unfree Nix package.
+
 ## Quick tour
 
 With Nix and flakes enabled, these commands leave the installed system alone.

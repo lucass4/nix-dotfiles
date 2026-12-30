@@ -11,8 +11,8 @@
     yq-go
 
     # Coding agents
+    antigravity-cli # agy
     codex
-    gemini-cli
     opencode
     rtk
 

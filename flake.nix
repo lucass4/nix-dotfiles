@@ -59,7 +59,7 @@
       systems = lib.unique (map (host: host.system) allHosts ++ [ "aarch64-linux" ]);
       flake = { inherit darwinConfigurations homeConfigurations; };
 
-      perSystem = { pkgs, system, ... }:
+      perSystem = { config, pkgs, system, ... }:
         let
           onSystem = lib.filterAttrs (_: host: host.system == system);
           hostInputs = inputsFor system;
@@ -95,7 +95,10 @@
           };
 
           formatter = pkgs.nixpkgs-fmt;
-          packages = bootstrap;
+          packages = bootstrap // lib.optionalAttrs ubuntu {
+            # Build the native checks together without enumerating other platforms.
+            ubuntu-build = pkgs.linkFarm "ubuntu-build" config.checks;
+          };
 
           # Force each system or activation derivation even in a cross-platform evaluation.
           checks = bootstrap

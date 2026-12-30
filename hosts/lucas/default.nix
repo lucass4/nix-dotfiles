@@ -6,6 +6,7 @@
     {
       homebrew.enable = true;
       ids.gids.nixbld = 350;
+      nixpkgs.config.allowUnfreePackages = [ "antigravity-cli" ];
     }
   ];
 }

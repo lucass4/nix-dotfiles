@@ -32,8 +32,9 @@ tailscale-client:
 # Build the Ubuntu generation, bootstrap tools and smoke tests
 [linux]
 build:
-    test "$(uname -m)" = x86_64 || { echo "Ubuntu builds require x86_64 Linux." >&2; exit 1; }
-    nix flake check --no-write-lock-file
+    @test "$(uname -m)" = x86_64 || { echo "Ubuntu builds require x86_64 Linux." >&2; exit 1; }
+    nix build --no-link --no-write-lock-file .#ubuntu-build
+    @echo "Ubuntu profile, installer and smoke tests passed."
 
 # Apply both layers. A native package failure leaves the home profile usable.
 [linux]
