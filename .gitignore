@@ -1,4 +1,6 @@
 nixpkgs/home-manager/modules/result
+/result
+/result-*
 .DS_Store
 
 # Local network settings and credentials

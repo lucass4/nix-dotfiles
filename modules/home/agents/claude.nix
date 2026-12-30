@@ -26,7 +26,7 @@
 { config, lib, pkgs, ... }:
 let
   # The saved status line points into a Mac-only plugin cache.
-  settings = if pkgs.stdenv.isDarwin then ./claude/settings.json else
+  settings = if pkgs.stdenv.hostPlatform.isDarwin then ./claude/settings.json else
   pkgs.writeText "claude-settings.json" (builtins.toJSON
     (removeAttrs (builtins.fromJSON (builtins.readFile ./claude/settings.json)) [ "statusLine" ]));
   claudeDir = "${config.home.homeDirectory}/.claude";

@@ -3,34 +3,57 @@
 
 darwin_host := if os() == "macos" { `scutil --get LocalHostName` } else { "" }
 
-default:
+# Standalone Home Manager also works before flakes are enabled globally.
+export NIX_CONFIG := env("NIX_CONFIG", "") + "\nextra-experimental-features = nix-command flakes"
+
+default: help
+
+# List commands for this operating system
+help:
     @just --list
+
+# Show flake outputs for every supported architecture
+show:
+    nix flake show --all-systems --no-write-lock-file
+
+# Enter the pinned development shell
+dev:
+    nix develop --no-write-lock-file
+
+# Evaluate all hosts, dev shells and formatters, without building or activating
+check:
+    nix flake check --all-systems --no-build --no-write-lock-file
 
 # Install or open Tailscale on a client Mac without switching the system
 [macos]
 tailscale-client:
     ./scripts/setup-tailscale-client
 
-# Install the Ubuntu system prerequisites without removing other packages
+# Build the Ubuntu generation, bootstrap tools and smoke tests
 [linux]
-ubuntu-apt:
+build:
+    test "$(uname -m)" = x86_64 || { echo "Ubuntu builds require x86_64 Linux." >&2; exit 1; }
+    nix flake check --no-write-lock-file
+
+# Apply both layers. A native package failure leaves the home profile usable.
+[linux]
+switch: switch-home ubuntu-packages
+
+# Activate just the pinned Ubuntu Home Manager configuration
+[linux]
+switch-home:
     #!/usr/bin/env bash
     set -euo pipefail
     source /etc/os-release
-    [[ "$ID" == ubuntu ]] || { echo "Requires Ubuntu." >&2; exit 1; }
-    sudo apt-get update
-    sudo apt-get install --no-remove build-essential ca-certificates curl git openssh-client python3 unzip xdg-utils xz-utils
+    [[ "$ID" == ubuntu && "$VERSION_CODENAME" == resolute ]] || { echo "Requires Ubuntu 26.04 (resolute)." >&2; exit 1; }
+    expected=$(nix eval --raw --no-write-lock-file .#homeConfigurations.ubuntu.config.home --apply 'home: home.username + ":" + home.homeDirectory')
+    [[ "$(id -un):$HOME" == "$expected" ]] || { echo "Expected user and home directory $expected." >&2; exit 1; }
+    nix run --no-write-lock-file .#home-manager -- switch -b before-ubuntu --flake .#ubuntu
 
-# Evaluate and build without activating
+# Install missing APT and Snap packages independently of Home Manager
 [linux]
-build:
-    nix --extra-experimental-features 'nix-command flakes' build --no-link .#homeConfigurations.ubuntu.activationPackage
-
-# Activate the pinned standalone Home Manager profile as the current user
-[linux]
-switch:
-    test "$(id -un)" = lucas && test "$HOME" = /home/lucas || { echo "Run as lucas with HOME=/home/lucas." >&2; exit 1; }
-    NIX_CONFIG='extra-experimental-features = nix-command flakes' nix run .#home-manager -- switch -b before-ubuntu --flake .#ubuntu
+ubuntu-packages:
+    nix run --no-write-lock-file .#ubuntu-packages
 
 # Install Homebrew and Nix
 [macos]
@@ -47,7 +70,7 @@ setup:
 # Build system configuration (doesn't activate)
 [macos]
 build:
-    darwin-rebuild build --flake '.#{{darwin_host}}'
+    nix build --no-write-lock-file '.#darwinConfigurations.{{darwin_host}}.system'
 
 # Authorize one immediate FileVault restart on the Intel media host
 [macos]
@@ -67,8 +90,7 @@ switch:
 
 # Show diff between current and new configuration
 [macos]
-diff:
-    darwin-rebuild build --flake '.#{{darwin_host}}'
+diff: build
     nix store diff-closures /run/current-system ./result
 
 # Update flake inputs, Homebrew, and apply
@@ -95,9 +117,7 @@ update-brew:
 
 # Check for available updates without applying
 [macos]
-check-updates:
-    nix flake check
-    darwin-rebuild build --flake '.#{{darwin_host}}'
+check-updates: check build
     nix store diff-closures /nix/var/nix/profiles/system ./result
     if [ "$(uname -m)" != x86_64 ]; then brew update >/dev/null 2>&1 && brew upgrade -n -g; fi
 
@@ -108,21 +128,24 @@ show-updates:
 
 # Remove build artifacts (result symlinks)
 clean:
-    rm -rf result
+    if [ -L result ]; then unlink result; fi
 
 # Clean old Nix generations (keeps last 7 days)
+[macos]
 clean-nix:
     sudo nix-env --delete-generations +7 --profile /nix/var/nix/profiles/system
     sudo nix-collect-garbage --delete-older-than 7d
     nix store optimise
 
 # Deep clean old Nix generations (keeps last 30 days)
+[macos]
 clean-nix-deep:
     sudo nix-env --delete-generations +30 --profile /nix/var/nix/profiles/system
     sudo nix-collect-garbage --delete-older-than 30d
     nix store optimise
 
 # Run all cleanup tasks
+[macos]
 clean-all: clean clean-nix
 
 # Give omp its own copy of the Claude Code plugin set (idempotent)
@@ -130,17 +153,21 @@ clean-all: clean clean-nix
 omp-sync:
     ./scripts/omp-sync.sh
 
-# Format Nix files
+# Format Nix files with the pinned formatter
 fmt:
-    nix fmt
+    nix fmt -- .
 
-# Lint Nix files with statix
+# Check formatting without rewriting the working tree
+fmt-check:
+    nix fmt --no-write-lock-file -- --check .
+
+# Lint using the pinned development shell
 lint:
-    nix run nixpkgs#statix -- check .
+    nix develop --no-write-lock-file -c statix check .
 
-# Find dead/unused Nix code
+# Fail on unused Nix code
 deadcode:
-    nix run nixpkgs#deadnix -- .
+    nix develop --no-write-lock-file -c deadnix --fail .
 
-# Run all checks (format, lint, deadcode)
-ci: fmt lint deadcode
+# Run read-only repository checks for every host
+ci: fmt-check lint deadcode check

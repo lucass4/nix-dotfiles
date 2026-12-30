@@ -1,68 +1,94 @@
 # dotfiles
 
-Shared Home Manager dotfiles for **macOS and Ubuntu Desktop**. Macs use
-nix-darwin and Homebrew. [Ubuntu setup](#ubuntu-desktop) uses APT for
-system packages and standalone Home Manager for the developer environment.
+Home Manager keeps the same Ghostty → tmux → Helix workflow on Ubuntu and
+macOS. The [host registry](hosts/default.nix) selects the system configuration
+and the extra tools each machine needs.
 
-This repo is opinionated (terminal-first: Ghostty → tmux → Helix) but modular, so you can steal individual pieces or adopt the whole thing.
+| Profile | Platform | System and native packages |
+| --- | --- | --- |
+| [ubuntu](hosts/ubuntu/default.nix) | Ubuntu 26.04, x86-64 | Standalone Home Manager, APT and Snap |
+| [lucas](hosts/lucas/default.nix) | Apple Silicon | nix-darwin with Home Manager and Homebrew |
+| [lucass-MacBook-Pro](hosts/lucass-MacBook-Pro/default.nix) | Intel Mac | Pinned nix-darwin and Home Manager, manual Homebrew, [media services](hosts/media-01.md) |
 
-## Why you might like this
+Ghostty opens the `main` tmux session. Use `Ctrl-a` as the tmux prefix and
+`Ctrl-r` for Atuin history. Zsh sends desktop notifications for long commands.
+Helix and tmux use the Wayland clipboard on Ubuntu and the system pasteboard on
+macOS. Git uses delta, SSH for GitHub and signed commits.
 
-- **One-command rebuilds:** `just switch` applies the Mac system or Ubuntu user profile.
-- **Declarative Homebrew:** taps/casks/brews tracked in git (no “mystery laptop state”).
-- **Polished terminal workflow:** tmux sessions persist (resurrect/continuum), fuzzy helpers, Catppuccin theme across tools.
-- **Shell QoL everywhere:** Atuin history search on `Ctrl-r`, zoxide, modern defaults (`eza`, `rg`, `bat`, `trash`, `dust`), macOS notifications for long commands.
-- **Dev stack included:** language tooling + infra tooling (Docker/K8s/Terraform, etc.) via modular Home Manager modules.
-- **Git feels great:** delta (side-by-side + line numbers), SSH GitHub remotes, signed commits by default.
-- **Works on Apple Silicon + Intel:** `aarch64-darwin` and `x86_64-darwin`.
+## Quick tour
 
-## Take a quick tour (no system changes)
+With Nix and flakes enabled, these commands leave the installed system alone.
 
 ```bash
-# See what this flake exposes (hosts, devShell, checks, etc.)
-nix flake show
-
-# Handy dev shell (nixpkgs-fmt/statix/deadnix/just)
 nix develop -c just help
 nix develop -c just show
+nix develop -c just ci
 ```
 
 ## Ubuntu Desktop
 
 This profile targets Ubuntu 26.04 LTS on Intel or AMD PCs with the
 `lucas` login and `/home/lucas`. Use the default Wayland desktop.
-Ubuntu owns drivers, updates and services. Nix manages Ghostty, tmux,
-Zsh, Helix, Git, the language toolchains, Kubernetes and Terraform
-tools, Codex and Claude Code.
+Ubuntu handles drivers, desktop integration and service updates. Run
+`just switch` to apply both package lists and the Home Manager profile.
 
-On a fresh install, open Terminal and run the following as `lucas`.
-
-```bash
-sudo apt update
-sudo apt install git just
-git clone https://github.com/lucass4/nix-dotfiles.git ~/dotfiles
-cd ~/dotfiles
-just ubuntu-apt
-```
-
-The APT list is in [justfile](justfile). Re-run `just ubuntu-apt` to
-install missing prerequisites. It never prunes packages. For a local
-Docker daemon, optionally run `sudo apt install docker.io docker-compose-v2`.
-Docker group membership grants root-level access and is left unchanged.
-
-Install [Nix in multi-user mode](https://nixos.org/download/#nix-install-linux)
-once if it is missing. Open a new terminal after installation.
+Install [multi-user Nix](https://nixos.org/download/#nix-install-linux)
+if needed, then open a fresh terminal as `lucas`. Use a temporary Nix
+shell for Git, SSH and Just until the profile is ready. Configure your
+GitHub SSH key before cloning.
 
 ```bash
+nix --extra-experimental-features 'nix-command flakes' shell nixpkgs#git nixpkgs#openssh nixpkgs#just
+git clone git@github.com:lucass4/nix-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 just build
 just switch
 ```
 
-Run both commands as your normal user. The build uses `flake.lock`
-without activation. The switch uses the pinned Home Manager CLI and backs
-up conflicting files with a `.before-ubuntu` suffix. If a backup already
-exists, review and move it before retrying. Keep at least 15 GiB free.
+Run Just as your normal user. Keep at least 15 GiB free. `just build`
+builds the profile, installer and pinned Home Manager CLI. It tests the
+generated configuration and simulates APT and Snap without installing anything.
+
+`just switch` runs the two steps below in order. You can run either separately.
+
+1. `just switch-home` activates the profile as the configured user. Home
+   Manager backs up conflicting files with a `.before-ubuntu` suffix.
+   Review and move any existing backup before retrying.
+2. `just ubuntu-packages` requests sudo to install missing system packages.
+   If a package fails, the home profile stays active. Retry this step after
+   resolving the failure.
+
+Add native apps in [modules/ubuntu/packages.nix](modules/ubuntu/packages.nix).
+For example, append `"htop"` inside `apt` and run `just ubuntu-packages`.
+Use `snaps` for Snap Store apps and `classicSnaps` only when the store
+requires `--classic`.
+
+- APT installs Ghostty, Docker Engine, Buildx, Compose, credential
+  helpers, Tailscale and build prerequisites. The installer adds
+  [Tailscale's signed APT repository](https://pkgs.tailscale.com/stable/#ubuntu-resolute)
+  if needed. Docker group membership stays unchanged.
+- Snap supplies Firefox, 1Password, Discord, Spotify, Todoist, VS Code
+  and Obsidian. VS Code and Obsidian use classic confinement. Existing
+  snaps are kept. Ubuntu's native packages use the system graphics stack.
+- [Home Manager](modules/ubuntu/default.nix) supplies Fira Code, the portable CLI
+  tools and the Ghostty configuration. Oh My Pi comes from its
+  [release flake](https://github.com/can1357/oh-my-pi/tree/nix-release).
+  The Mac-specific Keychain and agent settings stay on macOS.
+
+Use GNOME Tweaks to try different fonts and themes. To keep changes to
+the dark Yaru theme, Fira Code or the compact bottom dock, edit
+`dconf.settings` in [modules/ubuntu/desktop.nix](modules/ubuntu/desktop.nix). Home Manager
+reapplies those settings on each `just switch`.
+
+For the Tailscale tray, run `sudo tailscale set --operator="$USER"` once
+to let your account manage Tailscale without sudo. Then run `tailscale up`
+to sign in and launch Tailscale from GNOME. Its menu appears in the top
+bar. For root-only management, skip the tray and use `sudo tailscale up`.
+
+Ubuntu uses GnuPG and terminal pinentry in place of GPG Suite and
+`pinentry-mac`. Use Settings → Default Apps or `xdg-settings` in place
+of SwiftDefaultApps and `defaultbrowser`. Press Super to launch apps
+with GNOME search. [Raycast has no Linux version](https://www.raycast.com/faq).
 
 Sign out and back in for desktop launchers and fonts. Launch Ghostty
 for Zsh and tmux. The system login shell stays unchanged. Git uses SSH
@@ -74,111 +100,77 @@ For later changes, run `just build` and `just switch` again. To roll
 back, use `home-manager generations` to find the previous generation
 and run its `/nix/store/…-home-manager-generation/activate` script.
 On the first installation, use `home-manager uninstall` if needed and
-restore the saved files. APT packages remain installed.
+restore the saved files. Removing an entry from a list or rolling back
+Home Manager leaves APT and Snap installations in place. Ubuntu updates
+them independently of `flake.lock`.
 
 ## macOS quick start
 
-Clone anywhere (examples use `~/dotfiles`) and explore the available commands:
+Install [Nix](https://nixos.org/download) and enable flakes. Install Homebrew
+on Apple Silicon before the first switch. Configure GitHub SSH access, then
+build the system for your host. The examples below use the Apple Silicon
+profile. The Intel media host has its own [setup and recovery guide](hosts/media-01.md).
 
 ```bash
 git clone git@github.com:lucass4/nix-dotfiles.git ~/dotfiles
 cd ~/dotfiles
-
-nix develop -c just help
+nix develop -c just darwin_host=lucas build
+sudo nix --extra-experimental-features 'nix-command flakes' run .#darwin-rebuild -- switch --flake '.#lucas'
 ```
 
-## Little details (the “why does this feel nice?” list)
+The bootstrap command uses the same nix-darwin revision as the host.
+After the first switch, use `just build`, `just diff` and `just switch`.
+These default to the Mac's LocalHostName. Pass `darwin_host=lucas` to Just
+if your local name differs.
 
-- **Ghostty auto-attaches to tmux** session `main`.
-- **tmux is tuned for flow:** prefix `C-a`, huge scrollback, Catppuccin, fzf helpers, session restore.
-- **macOS defaults are set intentionally:** Caps Lock → Escape, fast key repeat, dark mode, Finder tweaks, predictable screenshot settings.
+### Migrating an existing Apple Silicon machine
 
-### First-time bootstrap (fresh macOS)
-
-1. Install Nix (required). This project assumes you can run `nix` commands.
-   - Official installer docs: https://nixos.org/download
-2. Choose a configuration from `flake.nix`. The Apple Silicon configuration is `lucas`.
-3. Bootstrap nix-darwin:
-
-```bash
-nix run github:lnl7/nix-darwin -- switch --flake '.#lucas'
-```
-
-After that, day-to-day is:
-
-```bash
-nix develop -c just switch
-```
-
-To update Homebrew packages managed by this flake, use:
-
-```bash
-nix develop -c just update-brew
-```
+Home Manager now supplies shared tools including Just, Codex, Neovim, jq,
+Helm and the Kubernetes CLIs. Homebrew continues to supply native apps,
+Go 1.26, Keychain pinentry and Docker helpers. Automatic Homebrew cleanup
+is disabled. Previously installed formulae and casks can still be on PATH.
+After switching, open a new shell and check `type -a just codex nvim jq helm`
+before deciding which old copies to remove. The Intel host keeps its
+existing package policy.
 
 ## Common commands
 
-- Build only (no activation): `nix develop -c just build`
-- Apply (activates, uses sudo): `nix develop -c just switch`
-- Diff current vs new: `nix develop -c just diff`
-- Update flake + Homebrew + apply: `nix develop -c just update`
-- Refresh the Nixpkgs, nix-darwin, and Home Manager pins: `just update-nix`
-- Format/lint/check: `nix develop -c just ci` (or run `just fmt`, `just lint`, `just check` inside `nix develop`)
-- Dev shell: `nix develop` (same as `just dev` once `just` is installed)
+| Command | Effect |
+| --- | --- |
+| `just help`, `just show` | List local recipes or flake outputs |
+| `just dev` | Open the pinned Nix development shell |
+| `just fmt` | Format Nix files |
+| `just check` | Evaluate every host, formatter, development shell and check |
+| `just ci` | Check formatting, run statix and deadnix, then run `just check` |
+| `just build` | Build the local configuration without activating it |
+| `just switch` | Activate the local configuration |
+| `just update-nix` | Refresh the regular Nixpkgs, nix-darwin and Home Manager inputs |
+| `just update-flake` | Update all unlocked flake inputs |
+| `just diff` | Compare Mac system generations |
+| `just update` | Update flake inputs and switch on macOS, including Homebrew on Apple Silicon |
 
-## Structure
+## Where to edit
 
-```
-flake.nix                  # Hosts, nix-darwin + Home Manager wiring
-justfile                   # Daily commands (build/switch/update/check)
-hosts/                     # Host-specific overrides (hosts/<hostname>.nix)
-modules/
-  darwin/                  # macOS system config (nix-darwin)
-    core/                  # Nix daemon/env/users
-    system/                # defaults/ids
-    apps/                  # app-specific config
-    homebrew.nix           # taps/casks/brews
-  home/                    # User config (Home Manager)
-    shell/                 # zsh
-    editors/               # helix
-    terminals/             # ghostty/tmux
-    cli/                   # common tools/git/yazi
-    dev/                   # languages + infra tooling
-```
+| Change | File or directory |
+| --- | --- |
+| Host identity and enabled modules | [hosts/](hosts/README.md) |
+| Flake outputs and constructors | [flake.nix](flake.nix), [lib/](lib/) |
+| All hosts' tools, dotfiles and language servers | [modules/home/](modules/home/default.nix) |
+| Additional Ubuntu and Apple Silicon CLIs | [dev/workstation.nix](modules/home/dev/workstation.nix) |
+| Clipboard, notification, terminal and GPG integration | [platforms/](modules/home/platforms/) |
+| Claude and Oh My Pi settings | [agents/](modules/home/agents/) |
+| macOS system preferences and applications | [modules/darwin/](modules/darwin/default.nix), [homebrew.nix](modules/darwin/homebrew.nix) |
+| GNOME preferences and native Ubuntu packages | [modules/ubuntu/](modules/ubuntu/) |
 
-## Steal the good parts
+Prefer Home Manager for portable tools. Keep each native package with its
+platform. To add a machine, follow the [host guide](hosts/README.md).
+When adapting this configuration, change the host username and
+[Git identity and signing key](modules/home/cli/git.nix). Keep credentials
+and private host details out of Git.
 
-- Want a great **Zsh** setup? Start at `modules/home/shell/zsh.nix` (Atuin, starship, zoxide, modern aliases).
-- Want a comfy **tmux**? See `modules/home/terminals/tmux.nix` (plugins + Catppuccin + persistence).
-- Want sane **macOS defaults**? See `modules/darwin/system/defaults.nix`.
-- Want a tracked **Homebrew manifest**? See `modules/darwin/homebrew.nix`.
-
-## Adopting this repo (fork-friendly checklist)
-
-This repo is tuned for my machine(s) and user `lucas`. To use it yourself, you typically want to:
-
-1. Add your machine under `darwinConfigurations` in `flake.nix`.
-2. Create `hosts/<hostname>.nix` for any machine-specific overrides.
-3. Replace user-specific values (search for `lucas` is a good start):
-   - `modules/darwin/system/defaults.nix` (`system.primaryUser`)
-   - `modules/darwin/core/users.nix` (home directory)
-   - `modules/home/cli/git.nix` (git name/email/signing key)
-
-## Adding a new host
-
-1. Add an entry under `hosts` in `flake.nix`.
-2. Optionally add `hosts/<hostname>.nix` for machine-specific overrides.
-3. Run `nix develop -c just darwin_host=<name> build` / `nix develop -c just darwin_host=<name> switch`.
-
-## Notes
-
-The `just` recipes use the Mac’s LocalHostName. Override it with `just darwin_host=lucas build` when it differs from the flake name.
-
-## Contributing / safety
-
-- Run `nix develop -c just ci` before pushing.
-- Don’t commit secrets (tokens, keys, private hostnames, etc.).
-- `just switch` uses sudo; Homebrew operations use network and may prompt for sudo.
+Run `just ci` and `just build` before pushing. CI evaluates both Mac systems
+and builds the Ubuntu configuration on Linux. Run a native build on each
+affected Mac before switching.
 
 ## Tailscale on a second Mac
 

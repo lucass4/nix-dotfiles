@@ -1,24 +1,13 @@
-# Language tooling, package managers, cloud/infra CLIs.
-# Notes:
-# - go binary is installed via Homebrew (required by m1-terraform-provider-helper)
-# - mise replaces asdf as the runtime version manager
+# Language runtimes, package managers and development tools.
 { pkgs, ... }:
 {
   home.packages = with pkgs; [
     # General dev
     act
     mise
-    awscli2
-    ssm-session-manager-plugin
-    sops
-    trufflehog
 
     # Bash
     shfmt
-
-    # Docker
-    hadolint
-    lazydocker
 
     # Go
     golines
@@ -57,20 +46,8 @@
     rustc
     rustfmt
 
-    # Terraform
-    tgswitch
-    tfswitch
-    tflint
-    terraform-docs
-
-    # Language servers. omp ships built-in definitions for these (terraformls,
-    # yamlls, helm-ls, dockerls, bashls, ts); it only needs the binaries on
-    # PATH. Without them `lsp.enabled = true` is inert for Terraform, k8s
-    # manifests and Helm charts, and the agent falls back to grep.
-    terraform-ls
+    # Language servers also used outside Helix
     yaml-language-server
-    helm-ls # installs the `helm_ls` binary omp looks for
-    dockerfile-language-server
     bash-language-server
     typescript-language-server
   ];

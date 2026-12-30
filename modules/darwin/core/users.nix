@@ -1,5 +1,5 @@
 # User account configuration
-{ ... }:
+{ username, ... }:
 {
-  users.users."lucas".home = "/Users/lucas";
+  users.users.${username}.home = "/Users/${username}";
 }

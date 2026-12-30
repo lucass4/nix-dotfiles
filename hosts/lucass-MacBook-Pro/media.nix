@@ -1,8 +1,8 @@
 {
   imports = [
-    ../modules/darwin/networking/media-nfs.nix
-    ../modules/darwin/media-server
-    ../modules/darwin/networking
+    ../../modules/darwin/networking/media-nfs.nix
+    ../../modules/darwin/media-server
+    ../../modules/darwin/networking
   ];
 
   mediaServer = {

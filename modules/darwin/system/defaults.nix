@@ -1,9 +1,9 @@
 # macOS system preferences and defaults
-{ ... }:
+{ username, ... }:
 {
   system = {
     # Set the primary user for the system.
-    primaryUser = "lucas";
+    primaryUser = username;
 
     # Keyboard settings
     keyboard = {

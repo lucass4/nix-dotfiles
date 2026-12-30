@@ -1,5 +1,4 @@
 # nix-darwin configuration entry point
-{ ... }:
 {
   imports = [
     # Core system configuration
@@ -9,7 +8,6 @@
 
     # macOS system settings
     ./system/defaults.nix
-    ./system/ids.nix
 
     # Application-specific configs
     ./apps/firefox.nix

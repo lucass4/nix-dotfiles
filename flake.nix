@@ -5,15 +5,19 @@
     # Nixpkgs - primary package source
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
+    # Ubuntu equivalent of the can1357/tap/omp formula.
+    omp = {
+      url = "github:can1357/oh-my-pi/nix-release";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-darwin-x64.follows = "nixpkgs-intel";
+    };
+
     # Keep the tested Intel stack together when updating Apple Silicon.
     nixpkgs-intel.url = "github:NixOS/nixpkgs/e8273b29fe1390ec8d4603f2477357555291432e";
     darwin-intel.url = "github:lnl7/nix-darwin/a1fa429e945becaf60468600daf649be4ba0350c";
     darwin-intel.inputs.nixpkgs.follows = "nixpkgs-intel";
     home-manager-intel.url = "github:nix-community/home-manager/b2e4390ff35319c52935d6a700b615da4c0f204d";
     home-manager-intel.inputs.nixpkgs.follows = "nixpkgs-intel";
-
-    # Systems - standard system definitions
-    systems.url = "github:nix-systems/default";
 
     # Flake-parts - modular flake framework
     flake-parts = {
@@ -34,130 +38,83 @@
     };
   };
 
-  outputs = inputs@{ flake-parts, systems, ... }:
+  outputs = inputs@{ flake-parts, ... }:
     let
+      inherit (inputs.nixpkgs) lib;
+      hosts = import ./hosts;
+      allHosts = builtins.attrValues hosts.darwin ++ builtins.attrValues hosts.home;
       inputsFor = system:
         if system == "x86_64-darwin" then inputs // {
           nixpkgs = inputs.nixpkgs-intel;
           darwin = inputs.darwin-intel;
           home-manager = inputs.home-manager-intel;
         } else inputs;
+
+      darwinConfigurations = lib.mapAttrs (import ./lib/mk-darwin.nix inputsFor) hosts.darwin;
+      homeConfigurations = lib.mapAttrs (import ./lib/mk-home.nix inputsFor) hosts.home;
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
-      # Import systems from the systems input
-      systems = import systems;
+      # Derive the toolchain targets from our hosts, including the pinned Intel Mac.
+      # Keep the existing ARM Linux development shell available without a host.
+      systems = lib.unique (map (host: host.system) allHosts ++ [ "aarch64-linux" ]);
+      flake = { inherit darwinConfigurations homeConfigurations; };
 
-      # Flake-wide configuration
-      flake = {
-        homeConfigurations.ubuntu = inputs.home-manager.lib.homeManagerConfiguration {
-          pkgs = import inputs.nixpkgs {
-            system = "x86_64-linux";
+      perSystem = { pkgs, system, ... }:
+        let
+          onSystem = lib.filterAttrs (_: host: host.system == system);
+          hostInputs = inputsFor system;
+          ubuntu = system == hosts.home.ubuntu.system;
+          bootstrap =
+            if pkgs.stdenv.hostPlatform.isDarwin then {
+              darwin-rebuild = hostInputs.darwin.packages.${system}.darwin-rebuild;
+            } else
+              lib.optionalAttrs ubuntu {
+                home-manager = hostInputs.home-manager.packages.${system}.home-manager;
+                ubuntu-packages = pkgs.callPackage ./modules/ubuntu/installer.nix (import ./modules/ubuntu/packages.nix);
+              };
+          ubuntuTests = lib.optionalAttrs ubuntu {
+            ubuntu-profile-test = pkgs.runCommand "ubuntu-profile-test"
+              { generation = homeConfigurations.ubuntu.activationPackage; }
+              (builtins.readFile ./tests/ubuntu-profile.sh);
+            ubuntu-installer-test = pkgs.runCommand "ubuntu-installer-test"
+              {
+                # Use fixed examples so users can freely edit the native package lists.
+                installer = bootstrap.ubuntu-packages.override {
+                  apt = [ "git" "ghostty" ];
+                  snaps = [ "firefox" "spotify" ];
+                  classicSnaps = [ "code" ];
+                };
+              }
+              (builtins.readFile ./tests/ubuntu-installer.sh);
+          };
+        in
+        {
+          _module.args.pkgs = import hostInputs.nixpkgs {
+            inherit system;
             config.allowUnfree = true;
           };
-          modules = [ ./modules/home ./hosts/ubuntu.nix ];
-        };
 
-        # Darwin system configurations
-        darwinConfigurations =
-          let
-            inherit (inputs.nixpkgs) lib;
+          formatter = pkgs.nixpkgs-fmt;
+          packages = bootstrap;
 
-            # Define hosts and their architectures
-            hosts = {
-              "lucass-MacBook-Pro" = {
-                system = "x86_64-darwin";
-                username = "lucas";
-              };
-              "lucas" = {
-                system = "aarch64-darwin";
-                username = "lucas";
-              };
-            };
+          # Force each system or activation derivation even in a cross-platform evaluation.
+          checks = bootstrap
+            // lib.mapAttrs (name: _: darwinConfigurations.${name}.system) (onSystem hosts.darwin)
+            // lib.mapAttrs (name: _: homeConfigurations.${name}.activationPackage) (onSystem hosts.home)
+            // ubuntuTests;
 
-            mkDarwinSystem = hostName: { system, username }:
-              let
-                hostInputs = inputsFor system;
-                # Check if host-specific config exists
-                hostConfigPath = ./hosts + "/${hostName}.nix";
-                hasHostConfig = builtins.pathExists hostConfigPath;
-              in
-              hostInputs.darwin.lib.darwinSystem {
-                inherit system;
-
-                specialArgs = {
-                  inputs = hostInputs;
-                  inherit hostName username;
-                };
-
-                modules = [
-                  # Core Darwin configuration
-                  ./modules/darwin
-
-                  # Home Manager integration
-                  hostInputs.home-manager.darwinModules.home-manager
-                  {
-                    home-manager = {
-                      useGlobalPkgs = true;
-                      useUserPackages = true;
-                      backupFileExtension = "backup";
-
-                      users.${username} = {
-                        imports = [ ./modules/home ./modules/home/cli/omp.nix ];
-                      };
-
-                      extraSpecialArgs = {
-                        inputs = hostInputs;
-                        inherit hostName username;
-                      };
-                    };
-                  }
-                ]
-                # Conditionally add host-specific configuration
-                ++ lib.optional hasHostConfig hostConfigPath;
-              };
-          in
-          lib.mapAttrs mkDarwinSystem hosts;
-      };
-
-      # Per-system configuration
-      perSystem = { pkgs, system, ... }: {
-        # Custom package set configuration
-        _module.args.pkgs = import (inputsFor system).nixpkgs {
-          inherit system;
-          config = {
-            allowUnfree = true;
-          };
-        };
-
-        # Formatter for `nix fmt`
-        formatter = pkgs.nixpkgs-fmt;
-
-        # Bootstrap with the same Home Manager revision used by the profile.
-        packages = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-          home-manager = inputs.home-manager.packages.${system}.home-manager;
-        };
-
-        # Development shells
-        devShells = {
-          default = pkgs.mkShell {
+          devShells.default = pkgs.mkShell {
             name = "dotfiles-dev";
-
             packages = with pkgs; [
-              # Nix tooling
               nixpkgs-fmt
-              nil # Nix LSP
-              nixd # Alternative Nix LSP
-              statix # Nix linter
-              deadnix # Find dead Nix code
-
-              # Utilities
+              nil
+              nixd
+              statix
+              deadnix
               git
-              just # Command runner
+              just
             ];
-
           };
         };
-
-      };
     };
 }
