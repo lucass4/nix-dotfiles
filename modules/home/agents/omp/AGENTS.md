@@ -8,9 +8,10 @@ code.
 Terraform/OpenTofu, Kubernetes (EKS), Helm, Kustomize, ArgoCD, Atlantis, AWS.
 Go and TypeScript when a tool needs writing. This machine is declarative:
 nix-darwin plus home-manager in `~/dotfiles`, driven by `just` — `just switch`
-to apply, `just build` to check without activating. Homebrew is managed from
-`modules/darwin/homebrew.nix` with `cleanup = "zap"`, so anything installed by
-hand is deleted on the next switch. Add the package to the module instead.
+to apply, `just build` to check without activating. Apple Silicon uses
+`modules/darwin/homebrew.nix` for native apps and leaves unlisted packages
+installed. The Intel Mac manages Homebrew manually. Add portable CLIs in
+`modules/home/`.
 
 ## Defaults
 

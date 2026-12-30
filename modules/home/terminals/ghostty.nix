@@ -1,7 +1,5 @@
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 {
-  home.packages = [ (if pkgs.stdenv.isDarwin then pkgs.ghostty-bin else pkgs.ghostty) ];
-
   # Ghostty configuration
   xdg.configFile."ghostty/config".text = ''
     # ==========================================
@@ -35,9 +33,6 @@
     # ── Shell Integration ─────────────────────
     # Launch zsh with tmux session (matches WezTerm behavior)
     command = ${pkgs.zsh}/bin/zsh -lc "${pkgs.tmux}/bin/tmux new-session -A -s main"
-
-    # ── macOS Specific ────────────────────────
-    ${lib.optionalString pkgs.stdenv.isDarwin "macos-option-as-alt = true"}
 
     # ── Clipboard ─────────────────────────────
     clipboard-read = allow

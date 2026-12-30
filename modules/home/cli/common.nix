@@ -1,5 +1,5 @@
 # Common CLI tools and modern replacements for standard Unix utilities
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 {
   programs = {
     direnv = {
@@ -82,7 +82,7 @@
     trash-cli
     glow
     bottom
-  ] ++ lib.optional stdenv.isDarwin reattach-to-user-namespace ++ [
+    just
     tree
     httpstat
     curlie
@@ -106,17 +106,5 @@
     d2
     watch
     silver-searcher-ng
-    taskwarrior3
-    taskwarrior-tui
-    (if stdenv.isLinux then libnotify else if stdenv.hostPlatform.isx86_64 then
-      terminal-notifier.overrideAttrs
-        (old: {
-          # The upstream 10.10 target requires libarclite, absent in modern Clang.
-          xcbuildFlags = old.xcbuildFlags ++ [ "MACOSX_DEPLOYMENT_TARGET=11.0" ];
-        })
-    else terminal-notifier)
-  ] ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 just
-  ++ lib.optionals pkgs.stdenv.isDarwin [
-    coreutils # provides `dd` with --status=progress
   ];
 }

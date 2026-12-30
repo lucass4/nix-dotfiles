@@ -1,5 +1,5 @@
-# Kubernetes and container tools configuration
-{ pkgs, lib, ... }:
+# Kubernetes tools configuration
+{ pkgs, ... }:
 {
   home.packages = with pkgs; [
     # Kubernetes CLI and context management
@@ -10,10 +10,11 @@
 
     # Helm - Kubernetes package manager
     kubernetes-helm
+    helm-ls
 
     # Policy engine
     kyverno
-  ] ++ lib.optionals pkgs.stdenv.isDarwin [ colima docker-client ];
+  ];
 
   # Kubernetes shell aliases
   home.shellAliases = {

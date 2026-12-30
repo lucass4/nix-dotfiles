@@ -1,36 +1,7 @@
 # Zsh shell configuration with plugins and aliases
-{ config, pkgs, lib, ... }:
+{ config, pkgs, desktop, ... }:
 {
-  # Atuin - shell history with sync and search
-  programs.atuin = {
-    enable = true;
-    enableZshIntegration = true;
-    settings = {
-      ctrl_n_shortcuts = true;
-      auto_sync = false;
-      search_mode = "fuzzy";
-      filter_mode_shell_up_key_binding = "directory";
-      style = "compact";
-      # Reference the Catppuccin theme
-      theme.name = "catppuccin-mocha-mauve";
-    };
-  };
-
-  # Atuin Catppuccin Mocha Mauve theme file
-  home.file.".config/atuin/themes/catppuccin-mocha-mauve.toml".text = ''
-    [theme]
-    name = "catppuccin-mocha-mauve"
-
-    [colors]
-    AlertInfo = "#a6e3a1"
-    AlertWarn = "#fab387"
-    AlertError = "#f38ba8"
-    Annotation = "#cba6f7"
-    Base = "#cdd6f4"
-    Guidance = "#9399b2"
-    Important = "#f38ba8"
-    Title = "#cba6f7"
-  '';
+  imports = [ ./atuin.nix ];
 
   programs.starship = {
     enable = true;
@@ -78,6 +49,11 @@
       export SDKMAN_DIR="${config.home.homeDirectory}/.sdkman"
       [[ -s "${config.home.homeDirectory}/.sdkman/bin/sdkman-init.sh" ]] && source "${config.home.homeDirectory}/.sdkman/bin/sdkman-init.sh"
 
+      # Both notification paths use the same platform command.
+      __terminal_notify() {
+        ${desktop.notify}
+      }
+
       # Auto-notification for long-running commands
       # Notify when commands take longer than 30 seconds
       AUTO_NOTIFY_THRESHOLD=30  # seconds
@@ -114,10 +90,7 @@
                 message="✗ Command failed (''${elapsed}s, exit $exit_code): $cmd_name"
               fi
 
-              ${if pkgs.stdenv.isDarwin then
-                ''terminal-notifier -title "Terminal" -message "$message" -group auto-notify -sound default''
-              else
-                ''notify-send "Terminal" "$message"''}
+              __terminal_notify "$message" auto-notify
             fi
           fi
 
@@ -131,17 +104,15 @@
       add-zsh-hook preexec __auto_notify_preexec
       add-zsh-hook precmd __auto_notify_precmd
 
-      # Manual notify function - send macOS notification when command completes
       # Usage: some-long-command; notify "Build finished"
       function notify() {
         local exit_code=$?
         local message="''${1:-Command finished}"
-        local title="Terminal"
 
         if [ $exit_code -eq 0 ]; then
-          terminal-notifier -title "$title" -message "✓ $message" -group terminal-notify -sound default
+          __terminal_notify "✓ $message" terminal-notify
         else
-          terminal-notifier -title "$title" -message "✗ $message (exit $exit_code)" -group terminal-notify -sound default
+          __terminal_notify "✗ $message (exit $exit_code)" terminal-notify
         fi
       }
     '';
@@ -185,17 +156,10 @@
       fdd = "fd -H -t d"; # directories only
       f = "fd -H"; # include hidden, ignore .gitignore
 
-      # Docker / infra
-      dc = "docker compose";
-      tg = "terragrunt";
-      tf = "terraform";
-
       # Misc
-      assume = "source ${if pkgs.stdenv.isLinux then pkgs.granted else if pkgs.stdenv.hostPlatform.isx86_64 then "/usr/local" else "/opt/homebrew"}/bin/assume";
       fz = "fzf --preview 'bat --style=numbers --color=always --line-range :500 {}' --bind 'enter:become(hx {})'";
       findport = "sudo lsof -iTCP -sTCP:LISTEN -n -P | grep";
-      clean-dsstore = lib.mkIf pkgs.stdenv.isDarwin "fd -H '\\.DS_Store$' -x rm";
-      rpassword = "tr -dc A-Za-z0-9 </dev/urandom | head -c 20 | ${if pkgs.stdenv.isDarwin then "pbcopy" else "wl-copy"}";
+      rpassword = "tr -dc A-Za-z0-9 </dev/urandom | head -c 20 | ${desktop.copy}";
     };
   };
 }

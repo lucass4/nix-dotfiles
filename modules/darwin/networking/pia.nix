@@ -1,8 +1,7 @@
-{
-  config,
-  lib,
-  username,
-  ...
+{ config
+, lib
+, username
+, ...
 }:
 {
   options.mediaServer.networking.pia.enable =

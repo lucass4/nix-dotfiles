@@ -1,24 +1,5 @@
 { pkgs, ... }:
 let
-  helixPkg = pkgs.helix.overrideAttrs (old: {
-    postBuild = (old.postBuild or "") + ''
-      mkdir -p "$out/lib/runtime"
-      ln -s ${pkgs.helix.runtime}/grammars "$out/lib/runtime/grammars"
-      cp -r --no-preserve=mode ${pkgs.helix.runtime}/queries "$out/lib/runtime/queries"
-
-      # Terraform uses the HCL grammar but the upstream runtime is missing
-      # per-language query stubs, so add ones that inherit from HCL to keep
-      # syntax highlighting/textobjects/indents working for *.tf files.
-      mkdir -p $out/lib/runtime/queries/terraform
-      for query in folds highlights indents injections textobjects; do
-        queryFile="$out/lib/runtime/queries/terraform/''${query}.scm"
-        if [ ! -e "$queryFile" ]; then
-          echo "; inherits: hcl" >"$queryFile"
-        fi
-      done
-    '';
-  });
-
   # Web-family languages share the same shape: prettier formatter, ts LSP,
   # 2-space indent. Only the display name and prettier parser differ.
   prettierLang = { name, parser ? name, scope ? "source.${name}", server ? "typescript-language-server" }: {
@@ -35,7 +16,6 @@ in
 {
   programs.helix = {
     enable = true;
-    package = helixPkg;
 
     settings = {
       theme = "catppuccin_mocha";
@@ -44,7 +24,6 @@ in
         scrolloff = 5;
         mouse = true;
         middle-click-paste = true;
-        clipboard-provider = "pasteboard";
         scroll-lines = 3;
         line-number = "absolute";
         cursorline = true;
@@ -250,5 +229,10 @@ in
     ];
   };
 
-  home.file.".config/helix/runtime".source = "${helixPkg}/lib/runtime";
+  # Helix looks up queries by language name even when the grammar is HCL.
+  # Extend the runtime in the user config without modifying the packaged editor.
+  xdg.configFile."helix/runtime".source = pkgs.runCommand "helix-terraform-queries" { } ''
+    mkdir -p "$out/queries"
+    ln -s ${pkgs.helix.runtime}/queries/hcl "$out/queries/terraform"
+  '';
 }

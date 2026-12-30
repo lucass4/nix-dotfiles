@@ -1,6 +1,6 @@
 # Agent Guide
 
-> Context file for AI assistants and developers working with this Nix-based macOS dotfiles configuration.
+> Context file for AI assistants and developers working with this Nix-based macOS and Ubuntu dotfiles configuration.
 
 ## Table of Contents
 
@@ -19,17 +19,18 @@
 
 ## Project Overview
 
-**Type:** Nix flake for macOS system configuration
-**Stack:** nix-darwin + Home Manager
-**Platforms:** `x86_64-darwin` (Intel) and `aarch64-darwin` (Apple Silicon)
-**User:** `lucas` (home: `/Users/lucas`)
-**Hosts:** Defined in `flake.nix` under `darwinConfigurations`
+Home Manager supplies the terminal environment on all three hosts.
+[hosts/default.nix](hosts/default.nix) registers the Apple Silicon workstation
+(`aarch64-darwin`), Intel media server (`x86_64-darwin`) and Ubuntu 26.04
+desktop (`x86_64-linux`). The login is `lucas` under `/Users` on macOS and
+`/home` on Ubuntu.
 
-This repository provides a declarative, reproducible macOS environment with:
-- System-level configuration via nix-darwin
-- User environment and dotfiles via Home Manager
-- Homebrew package management (declarative)
-- Terminal-first workflow (Ghostty → tmux → Helix/zsh)
+- macOS uses nix-darwin. Apple Silicon manages native applications with
+  Homebrew and retains unlisted installs. Intel keeps separate Nix pins
+  and manages Homebrew manually.
+- Ubuntu uses standalone Home Manager, APT and Snap. Only the native
+  package step requests sudo.
+- All hosts use Ghostty → tmux → Helix/Zsh.
 
 ---
 
@@ -44,26 +45,35 @@ nix develop
 # Inside dev shell or with just installed:
 just help          # Show all available commands
 just build         # Build configuration (no activation)
-just switch        # Build and activate (requires sudo)
-just diff          # Show what would change
-just check         # Run flake checks
+just switch        # Apply the Mac system or Ubuntu profile and native packages
+just diff          # macOS only, compare system generations
+just check         # Evaluate all hosts without building
 just fmt           # Format all Nix files
-just ci            # Run all CI checks (fmt + lint + check)
+just ci            # Check formatting, statix, deadnix and all hosts
+just secrets       # Scan the current branch's committed history
 
-# Update everything
-just update        # Update flake inputs, Homebrew, and apply
+# Ubuntu only
+just switch-home        # Apply only the user profile
+just ubuntu-packages    # Install missing native packages
+
+# macOS only
+just update        # Update inputs and apply, including Homebrew on Apple Silicon
 
 # Information
 just show          # Show flake structure
-just info          # Show system info and current generation
+just dev           # Enter the development shell
 ```
 
 ### File Locations
 
 | Purpose | Path |
 |---------|------|
-| Host definitions | `flake.nix` → `darwinConfigurations` |
-| Host-specific overrides | `hosts/<hostname>.nix` |
+| Host definitions | `hosts/default.nix` |
+| Host-specific overrides | `hosts/<hostname>/default.nix` |
+| Ubuntu native packages | `modules/ubuntu/packages.nix` |
+| GNOME settings | `modules/ubuntu/desktop.nix` |
+| Platform-specific user settings | `modules/home/platforms/` |
+| Workstation CLI packages | `modules/home/dev/workstation.nix` |
 | macOS system config | `modules/darwin/` |
 | User environment | `modules/home/` |
 | Homebrew packages | `modules/darwin/homebrew.nix` |
@@ -78,66 +88,21 @@ just info          # Show system info and current generation
 ### Directory Layout
 
 ```
-dotfiles/
-├── flake.nix              # Flake definition with host configs
-├── flake.lock             # Locked dependency versions
-├── justfile               # Command runner recipes
-├── AGENTS.md              # This file
-├── README.md              # User-facing documentation
-│
-├── hosts/                 # Host-specific configurations
-│   └── <hostname>.nix     # Per-machine overrides (optional)
-│
-├── modules/
-│   ├── darwin/            # macOS system configuration (nix-darwin)
-│   │   ├── default.nix    # Darwin module entrypoint
-│   │   ├── homebrew.nix   # Homebrew taps/casks/brews
-│   │   │
-│   │   ├── core/          # Core system settings
-│   │   │   ├── nix.nix           # Nix daemon configuration
-│   │   │   ├── environment.nix   # System environment variables
-│   │   │   └── users.nix         # User account settings
-│   │   │
-│   │   ├── system/        # macOS system preferences
-│   │   │   ├── defaults.nix      # System defaults (keyboard, dock, etc.)
-│   │   │   └── ids.nix           # UID/GID management
-│   │   │
-│   │   └── apps/          # Application-specific configs
-│   │       └── firefox.nix       # Firefox policies/settings
-│   │
-│   └── home/              # User environment (Home Manager)
-│       ├── default.nix    # Home Manager entrypoint
-│       │
-│       ├── shell/         # Shell configuration
-│       │   └── zsh.nix           # Zsh + plugins + aliases
-│       │
-│       ├── editors/       # Editor configurations
-│       │   └── helix.nix         # Helix editor + LSP setup
-│       │
-│       ├── terminals/     # Terminal emulators
-│       │   ├── ghostty.nix       # Ghostty configuration
-│       │   └── tmux.nix          # Tmux + plugins
-│       │
-│       ├── cli/           # Command-line tools
-│       │   ├── common.nix        # Common utilities (bat, eza, etc.)
-│       │   ├── git.nix           # Git + delta + gh CLI
-│       │   └── yazi.nix          # Yazi file manager
-│       │
-│       └── dev/           # Development environments
-│           ├── base.nix          # mise (runtime manager)
-│           ├── docker.nix        # Docker + lazydocker
-│           ├── kubernetes.nix    # k9s + kubectl tools
-│           ├── terraform.nix     # Terraform tooling
-│           │
-│           └── languages/        # Language-specific configs
-│               ├── go.nix
-│               ├── rust.nix
-│               ├── python.nix    # Python + uv
-│               ├── node.nix
-│               ├── nix.nix
-│               ├── bash.nix
-│               ├── lua.nix
-│               └── markup.nix    # Markdown, YAML, etc.
+flake.nix                 # Inputs, system selection, outputs and checks
+hosts/                    # Registry, machine identities and feature selection
+lib/                      # mk-darwin.nix and mk-home.nix
+modules/
+  darwin/                 # System defaults, users, native apps and media services
+  ubuntu/                 # Desktop, host packages and native installer
+  home/                   # Shared Home Manager imports
+    platforms/            # Darwin and Wayland integration
+    shell/                # Zsh and Atuin
+    editors/              # Helix and LSP setup
+    terminals/            # Ghostty and tmux
+    cli/                  # Common utilities, Git and Yazi
+    agents/               # Claude and Oh My Pi configuration
+    dev/                  # Languages, containers, infrastructure and workstation tools
+tests/                    # Generated profile checks and simulated Ubuntu package installs
 ```
 
 ### Module Categories Explained
@@ -154,6 +119,12 @@ dotfiles/
 - Homebrew package installation
 
 **When to add here:** Settings that need `sudo` to apply or affect the system globally.
+
+#### `modules/ubuntu/` - Ubuntu Desktop
+
+Ubuntu owns desktop integration, drivers and services. Keep GNOME preferences
+in `desktop.nix`, native package lists in `packages.nix` and APT/Snap behavior
+in `installer.nix`. Put Ubuntu-only Home Manager packages in `default.nix`.
 
 #### `modules/home/` - User Environment
 
@@ -257,7 +228,7 @@ system.defaults = {
    just build
    ```
 
-5. **See what will change:**
+5. **Compare the system generations on macOS:**
    ```bash
    just diff
    ```
@@ -291,34 +262,9 @@ just switch
 
 ### Adding a New Host
 
-1. Edit `flake.nix` and add to the `hosts` attribute set:
-   ```nix
-   hosts = {
-     "my-new-machine" = {
-       system = "aarch64-darwin";  # or "x86_64-darwin"
-       username = "lucas";
-     };
-     # ... existing hosts
-   };
-   ```
-
-2. (Optional) Create `hosts/my-new-machine.nix` for machine-specific config:
-   ```nix
-   { ... }: {
-     # Machine-specific overrides
-     # Example: Different Homebrew casks
-   }
-   ```
-
-3. Build and activate on the new machine:
-   ```bash
-   nix run github:lnl7/nix-darwin -- switch --flake .#my-new-machine
-   ```
-
-4. Subsequent updates:
-   ```bash
-   just switch
-   ```
+Follow [hosts/README.md](hosts/README.md). Register each host in
+`hosts/default.nix` and keep its identity and module selections in
+`hosts/<hostname>/default.nix`. Include new files in Git before evaluating.
 
 ---
 
@@ -329,7 +275,8 @@ just switch
 ```
 Is it system-level (needs sudo) or user-level?
 │
-├─ System-level → modules/darwin/
+├─ Ubuntu native packages and desktop → modules/ubuntu/
+├─ macOS system settings → modules/darwin/
 │  │
 │  ├─ Is it about Nix itself, users, or environment?
 │  │  └─ → modules/darwin/core/
@@ -361,7 +308,7 @@ Is it system-level (needs sudo) or user-level?
       └─ → modules/home/dev/
          │
          ├─ Runtime manager (mise, asdf)?
-         │  └─ → modules/home/dev/base.nix
+         │  └─ → modules/home/dev/languages.nix
          │
          ├─ Infrastructure tool (Docker, K8s, Terraform)?
          │  └─ → modules/home/dev/<tool>.nix
@@ -394,7 +341,11 @@ Add to an existing file when:
 
 ## Package Management Decision Tree
 
-### Nixpkgs vs Homebrew: When to Use What?
+Prefer Nixpkgs for portable CLIs. Shared modules apply to every host.
+Use `modules/home/dev/workstation.nix` for additions specific to Ubuntu and
+Apple Silicon. Use APT and Snap for native Ubuntu apps and services.
+
+### Nixpkgs vs Homebrew on macOS
 
 ```
 Do you need this package?
@@ -521,6 +472,11 @@ home.packages = with pkgs; [
 
 ### Pre-Commit Checklist
 
+Install the staged Gitleaks check once per clone with
+`nix develop -c pre-commit install`. Keep host aliases generic and store
+machine names only in the [local Git mapping](README.md#macos-quick-start).
+Keep server setup and recovery notes in the separate private checkout.
+
 Before committing or pushing changes:
 
 1. **Format all Nix code:**
@@ -550,7 +506,7 @@ Before committing or pushing changes:
 
 6. **Optional - Full CI check:**
    ```bash
-   just ci  # Runs fmt + lint + check
+   just ci  # Checks formatting, lint, dead code and evaluation
    ```
 
 ### Testing Changes Safely
@@ -564,11 +520,11 @@ just check
 #### Level 2: Build Check
 ```bash
 just build
-# Verifies: All packages can be built, no missing dependencies
-# Creates: ./result symlink (safe, doesn't modify system)
+# macOS builds the selected system and links ./result.
+# Ubuntu builds the profile, CLI, installer and tests without activation.
 ```
 
-#### Level 3: Diff Check
+#### Level 3: Diff Check (macOS)
 ```bash
 just diff
 # Shows: What packages/config will change
@@ -587,7 +543,7 @@ just switch
 #### Test Homebrew Changes
 ```bash
 # After modifying modules/darwin/homebrew.nix:
-just build  # Ensures taps/casks/brews exist
+just build  # Checks the Nix configuration. Verify formulae with brew info.
 
 # After applying:
 brew list --cask  # Verify casks installed
@@ -617,6 +573,11 @@ which yazi       # File manager from Helix
 
 ### Rollback Strategy
 
+On Ubuntu, use `home-manager generations` and run the previous generation's
+`activate` script. APT and Snap installations remain in place.
+
+#### macOS
+
 If something breaks after `just switch`:
 
 ```bash
@@ -624,7 +585,7 @@ If something breaks after `just switch`:
 sudo darwin-rebuild switch --rollback
 
 # Option 2: List generations and pick one
-just generations
+nix-env --profile /nix/var/nix/profiles/system --list-generations
 sudo darwin-rebuild switch --switch-generation <number>
 
 # Option 3: Revert git commit and rebuild
@@ -725,7 +686,7 @@ just deadcode
 # Fix statix warnings:
 just lint
 
-# Or run all fixes:
+# Or run all checks:
 just ci
 ```
 
@@ -738,10 +699,10 @@ just ci
 # Check Nix store size:
 du -sh /nix/store
 
-# Clean old generations (keeps last 7 days):
+# macOS only, clean old generations:
 just clean-nix
 
-# Deep clean (keeps last 30 days):
+# macOS only, clean store entries older than 30 days:
 just clean-nix-deep
 
 # After cleaning, optimize:
@@ -764,14 +725,14 @@ home.packages = with pkgs; [
   # Universal packages
   git
   vim
-] ++ lib.optionals pkgs.stdenv.isDarwin [
+] ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
   # macOS-only packages
-] ++ lib.optionals pkgs.stdenv.isAarch64 [
+] ++ lib.optionals pkgs.stdenv.hostPlatform.isAarch64 [
   # Apple Silicon-only packages
 ];
 
 # Or use host-specific files:
-# Create hosts/<hostname>.nix with machine-specific overrides
+# Select machine-specific modules in hosts/<hostname>/default.nix
 ```
 
 ### 7. **Pitfall:** Git commits not being signed
@@ -967,8 +928,7 @@ docs: update AGENTS.md with testing workflows
 
 - Module files: `<name>.nix` (lowercase, hyphenated)
   - `git.nix`, `kubernetes.nix`, `ghostty.nix`
-- Host files: `<hostname>.nix`
-  - `lucass-MacBook-Pro.nix`, `fg-lstanaanna.nix`
+- Host definitions live in `hosts/<hostname>/default.nix`.
 - Module entry points: `default.nix`
 
 ---
@@ -982,7 +942,7 @@ docs: update AGENTS.md with testing workflows
 **Key features:**
 - **Pager:** delta (syntax highlighting, side-by-side diffs)
 - **Difftool:** delta with line numbers
-- **Diff algorithm:** patience (better for code)
+- **Diff algorithm:** histogram
 - **Signing:** GPG key `56AE81F1E53DC9DC` (auto-sign commits and tags)
 - **Remote protocol:** SSH (`git@github.com:`)
 - **SSL verification:** Enabled (`http.sslVerify = true`)
@@ -1060,17 +1020,17 @@ just update  # Updates flake + Homebrew + switches
 | **Terminal** | Ghostty + tmux | `modules/home/terminals/` |
 | **File Manager** | Yazi | `modules/home/cli/yazi.nix` |
 | **Git** | git + delta + gh | `modules/home/cli/git.nix` |
-| **History** | Atuin (Ctrl+R) | `modules/home/shell/zsh.nix` |
-| **Runtime Manager** | mise | `modules/home/dev/base.nix` |
-| **Python Packages** | uv | `modules/home/dev/python.nix` |
-| **Container UI** | lazydocker | `modules/home/dev/docker.nix` |
+| **History** | Atuin (Ctrl+R) | `modules/home/shell/atuin.nix` |
+| **Runtime Manager** | mise | `modules/home/dev/languages.nix` |
+| **Python Packages** | uv | `modules/home/dev/languages.nix` |
+| **Container UI** | lazydocker | `modules/home/dev/containers.nix` |
 | **Kubernetes UI** | k9s | `modules/home/dev/kubernetes.nix` |
 | **System Monitor** | bottom (btm) | `modules/home/cli/common.nix` |
 | **Markdown Viewer** | glow | `modules/home/cli/common.nix` |
 
-### Modern CLI Tool Aliases
+### Modern CLI Tools
 
-(Configured in `modules/home/shell/zsh.nix`)
+The following alternatives are available. Standard commands such as `rm` keep their usual behavior.
 
 | Old Tool | New Tool | Purpose |
 |----------|----------|---------|
@@ -1083,6 +1043,6 @@ just update  # Updates flake + Homebrew + switches
 
 ---
 
-**Last Updated:** 2026-02-17
+**Last Updated:** 2026-12-30
 **Maintainer:** lucas
 **License:** See repository LICENSE

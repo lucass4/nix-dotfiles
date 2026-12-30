@@ -62,7 +62,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "bash \"/Users/lucas/.claude/plugins/cache/ponytail/ponytail/4.8.4/hooks/ponytail-statusline.sh\""
+    "command": "bash \"$HOME/.claude/plugins/cache/ponytail/ponytail/4.8.4/hooks/ponytail-statusline.sh\""
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true,
